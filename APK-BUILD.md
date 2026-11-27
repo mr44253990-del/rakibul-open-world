@@ -1,7 +1,64 @@
 # APK Build — Rakibul Open World (Godot 4.3, Android)
 
 Date: 2026-11-27
-Status: **SUCCESS ✅** — debug APK built by GitHub Actions and downloaded locally.
+Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v7) and downloaded locally.
+
+## v7 — debug + release APKs (2026-11-27)
+
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46037381169
+  (commit `ec97ae1`, branch `main`; 2m55s)
+- **Artifacts (needs GitHub login to download, on the run page → Artifacts):**
+  - `rakibul-open-world-android-debug` — `rakibul-open-world-debug.apk`, **241 MB**
+  - `rakibul-open-world-android-release` — `rakibul-open-world-release.apk`, **240 MB**
+  - `rakibul-open-world-release-keystore` — `release.keystore` (2.6 KB) + `release-keystore-info.txt`
+    (alias `rakibul`; store/key password in the info file — keep both together,
+    never commit them; see below)
+- **Local copies:** `~/workspace/exports/apk-build/rakibul-open-world-v7/`
+  (not committed to git — `exports/` is gitignored)
+- **Verified locally:** both files are valid Android packages
+  (`AndroidManifest.xml` present, 1605 entries each, arm64-v8a only,
+  `libgodot_android.so` 60 MB); both signed — the release APK carries
+  `META-INF/RAKIBUL.SF` + `META-INF/RAKIBUL.RSA`, i.e. it was signed with
+  the generated release keystore, not the debug keystore.
+- **Size — honest note:** the release APK (240 MB) is barely smaller
+  than the debug one (241 MB). The release `.so` is stripped, but the
+  assets dominate now: 148 Poly Pizza GLBs + textures + the earlier 131
+  GLBs/PBR textures. Real size cuts need asset work (drop unused models,
+  compress textures), not a different build type.
+
+### Release signing — how it works now (v7)
+- No repo secret with a release keystore exists, so the workflow
+  generates a NEW release keystore in CI with
+  `keytool -genkeypair -alias rakibul` (fresh random password each run)
+  and signs the release APK with it.
+- The generated keystore + its credentials are uploaded as the
+  `rakibul-open-world-release-keystore` artifact. **Future updates MUST
+  reuse this same keystore** (store it as repo secrets
+  `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` /
+  `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` and teach the workflow to
+  decode it) — a new keystore means Android treats the app as a
+  different app and users cannot update in place.
+
+### Two build failures fixed on the way (v7)
+1. **Run 46035432406** — release export failed with
+   "Code Signing: Could not find keystore". Cause: the release keystore
+   was only set in `editor_settings-4.3.tres`; Godot 4.3 does not read
+   the signing keystore from editor settings for release builds.
+2. **Run 46036403449** — debug export failed with "Either Debug
+   Keystore, Debug User AND Debug Password settings must be configured
+   OR none of them". Cause: keystore lines appended to
+   `export_presets.cfg` are IGNORED by Godot 4.3 for secret options
+   (they belong in `.godot/export_credentials.cfg`). Proven by local
+   reproduction with the same Godot 4.3 binary and confirmed against
+   the 4.3 source (`export_plugin.cpp`, `editor_export_preset.cpp`).
+   **Fix that works:** the `GODOT_ANDROID_KEYSTORE_*` environment
+   variables on both export steps (`DEBUG_PATH/USER/PASSWORD` and
+   `RELEASE_PATH/USER/PASSWORD`). Verified locally: with them set, no
+   keystore error appears for `--export-debug` or `--export-release`.
+
+## v5 — debug APK only (2026-11-27)
+
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46029665632
 
 ## Download
 

@@ -89,12 +89,12 @@ Date: 2026-11-27. Godot 4.3. Existing project, no rebuild. No Linux export.
 - Build triggered, `gh run watch` until done, max 3 retries on error.
 - Both APKs downloaded with `gh run download` and verified locally.
 
-## 9. Status (updated 2026-11-27, in progress)
-- [ ] Poly Pizza downloads (target 120+) — download subagent running; confirmed the search JSON already carries a `Download` GLB URL per model, so no extra detail calls are needed
-- [x] Placement / building-sink fix — `_ground_height()` (max of centre + 4 corners, −0.15 m) in `world_builder.gd`; self-test `building_sink_violations() == 0`
-- [x] Car/police orientation fix — `car.gd`: GLB models flipped `rotation.y = PI`, lights/cab/seat moved to the correct (−Z front) side, `front_wheels` now `pos.z < 0`; `npc.gd`: down pose `rotation.x = −80°` (lying on back, face up)
-- [x] Touch controls visible — root cause: `emulate_touch_from_mouse=true` made the old `touch_visible AND is_touchscreen_available() AND NOT emulate_touch` formula always false. Fixed with `Settings.touch_mode` (Auto/Always/Hide) + `Settings.should_show_touch()`; used in `hud.gd`, `main.gd` (incl. tours) and a Settings button in `menu.gd`
+## 9. Status (updated 2026-11-27, COMPLETE)
+- [x] Poly Pizza downloads (target 120+) — **148 models, 91 MB, 43 categories** (`ASSETS-V7.md`); search JSON carries a `Download` GLB URL per model
+- [x] Placement / building-sink fix — `_ground_height()` (max of centre + 4 corners, −0.15 m); self-test `building_sink_violations() == 0`; **114 distinct models placed**
+- [x] Car/police orientation fix — `car.gd`: GLB models flipped `rotation.y = PI`, lights/cab/seat moved to −Z front, `front_wheels` now `pos.z < 0`; `npc.gd`: down pose `rotation.x = −80°`
+- [x] Touch controls visible — root cause: `emulate_touch_from_mouse=true` made the old formula always false. `Settings.touch_mode` (Auto/Always/Hide) + `Settings.should_show_touch()`; Settings button in `menu.gd`; visible in all 12 screenshots
 - [x] Trash + leaves physics — `scripts/v7_physics.gd`: 24 RigidBody3D trash items (proximity impulse), 6 GPU leaf emitters + 14 fluttering leaf planes, 900 extra grass/flower/bush instances; hooked into `WorldBuilder.build()`
-- [x] More vegetation — via `v7_physics.gd` MultiMesh (900 instances, road/water/city filtered)
-- [ ] Self-test ALL PASS, 12+ screenshots — v7 checks added to `main.gd` self-test stage 0; `--tour7` mode added (12 stops: city, village, jungle, mountains, river, beach, market, bank, highway, park, farm, night)
-- [ ] Debug + release APK built — workflow update pending (after screenshots pass)
+- [x] More vegetation — via `v7_physics.gd` MultiMesh (900 instances, road/water/city filtered) + 60 tree instances from Poly Pizza models
+- [x] Self-test ALL PASS, 12+ screenshots — 14 new v7 checks ALL PASS (212 SELFTEST lines, 0 FAIL); `--tour7` 12 stops: city, village, jungle, mountains, river, beach, market, bank, highway, park, farm, night (`screenshots/v7_0.png`–`v7_11.png`)
+- [x] Debug + release APK built — run **46037381169** (2m55s): debug 241 MB + release 240 MB + release-keystore artifact; verified locally under `~/workspace/exports/apk-build/rakibul-open-world-v7/`; details in `APK-BUILD.md` (v7 section). Two failures fixed on the way (editor-settings keystore ignored; preset-file keystore lines ignored — env vars work).
