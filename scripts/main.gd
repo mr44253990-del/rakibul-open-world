@@ -1612,6 +1612,14 @@ func _run_selftest(delta: float) -> void:
 			_check("v7 steering wheels are the front ones", code_car != null and code_car.front_wheels.all(func(w: MeshInstance3D) -> bool: return w.get_parent().position.z < 0.0))
 			_check("v7 npcs upright at start", npcs.all(func(n: NPC) -> bool: return n.model_root == null or is_equal_approx(n.model_root.rotation.x, 0.0)))
 			_check("v7 poly pizza models placed >= 60", world.v7_models_placed >= 60)
+			# v8 checks (Stream B).
+			_check("v8 models placed >= 40", world.v8_models_placed >= 40)
+			_check("v8 road violations 0", world.v8_road_violations() == 0)
+			_check("v8 building sink violations 0", world.v8_sink_violations() == 0)
+			_check("v8 vegetation exists", world.v8_vegetation != null)
+			_check("v8 orchard trees >= 20", world.v8_vegetation.orchard_count >= 20)
+			_check("v8 orchard road violations 0", world.v8_vegetation.orchard_road_violations() == 0)
+			_check("v8 buildings placed >= 10", world.v8_buildings_placed >= 10)
 			selftest_stage = 1
 			selftest_timer = 0.0
 		1:

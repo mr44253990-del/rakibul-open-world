@@ -28,6 +28,16 @@ var placed_buildings: Array[Vector2] = []
 var placed_building_bases: Dictionary = {}
 # v7: how many Poly Pizza v7 models were placed (set by _build_v7_assets).
 var v7_models_placed: int = 0
+# v8: Poly Pizza v8 models (Stream B).
+var v8_models_placed: int = 0
+var _v8_placed_files: Dictionary = {}
+var v8_vegetation: V8Vegetation = null
+var v8_trees_placed: int = 0
+var v8_buildings_placed: int = 0
+# v8: label -> Vector3 screenshot targets (orchard/buildings/mountain/river/park).
+var v8_spots: Dictionary = {}
+var _v8_tree_spots: Array[Vector2] = []
+var _v8_building_spots: Array[Vector2] = []
 var placed_trees: Array[Vector2] = []
 var ferris_wheel: Node3D = null
 var _ferris_angle: float = 0.0
@@ -86,6 +96,10 @@ func build() -> void:
 	v7_physics.build(self)
 	# v7: Poly Pizza models placed by category/zone.
 	_build_v7_assets()
+	# v8: Poly Pizza v8 world + vegetation (Stream B).
+	v8_vegetation = V8Vegetation.new()
+	v8_vegetation.build(self)
+	_build_v8_assets()
 
 
 # ---------------------------------------------------------------- textures
@@ -2518,3 +2532,271 @@ func _build_v7_assets() -> void:
 		var spot := _v7_spot_in(["market", "park", "farm"][i % 3], rng)
 		_v7_place(path, spot, rng.randf_range(0.8, 3.0), rng.randf_range(0.0, 360.0), 7.0, false)
 	print("[V7] assets placed: %d distinct Poly Pizza models" % v7_models_placed)
+
+
+# ---------------------------------------------------------------- v8 (Stream B)
+func _v8_glb_files(category: String) -> Array[String]:
+	var dir_path := "res://assets/poly_pizza_v8/" + category
+	var files: Array[String] = []
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return files
+	d.list_dir_begin()
+	var f := d.get_next()
+	while f != "":
+		if f.ends_with(".glb"):
+			files.append(dir_path + "/" + f)
+		f = d.get_next()
+	return files
+
+
+func _v8_spot_in(zone: String, rng: RandomNumberGenerator) -> Vector2:
+	# Riverbank spots: beside the river polyline, never in the channel.
+	if zone == "river":
+		var a: Vector2 = TerrainMath.RIVER_A
+		var b: Vector2 = TerrainMath.RIVER_B
+		if rng.randf() < 0.5:
+			a = TerrainMath.RIVER_B
+			b = TerrainMath.RIVER_C
+		var c := a.lerp(b, rng.randf())
+		var dir := (b - a).normalized()
+		var perp := Vector2(-dir.y, dir.x)
+		var off := rng.randf_range(12.0, 22.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		return c + perp * off
+	# Direct disc sampling per zone (rejection sampling over the whole map
+	# misses small zones and falls back to the park — a mountain must never
+	# land on the park lawn).
+	var center := Vector2(700, 700)
+	var radius := 45.0
+	match zone:
+		"jungle": center = TerrainMath.JUNGLE_CENTER; radius = TerrainMath.JUNGLE_RADIUS - 30.0
+		"city": center = TerrainMath.CITY_CENTER; radius = TerrainMath.CITY_RADIUS - 20.0
+		"village": center = TerrainMath.VILLAGE_CENTER; radius = TerrainMath.VILLAGE_RADIUS - 15.0
+		"suburb": center = TerrainMath.SUBURB_CENTER; radius = TerrainMath.SUBURB_RADIUS - 15.0
+		"town2": center = TerrainMath.TOWN2_CENTER; radius = TerrainMath.TOWN2_RADIUS - 15.0
+		"farm": center = TerrainMath.FARM_CENTER; radius = TerrainMath.FARM_RADIUS - 30.0
+		"beach": center = TerrainMath.BEACH_CENTER; radius = TerrainMath.BEACH_RADIUS - 30.0
+		"lake": center = TerrainMath.LAKE_CENTER; radius = TerrainMath.LAKE_RADIUS - 20.0
+		"valley": center = TerrainMath.VALLEY_CENTER; radius = TerrainMath.VALLEY_RADIUS - 15.0
+		"industrial": center = TerrainMath.INDUSTRIAL_CENTER; radius = TerrainMath.INDUSTRIAL_RADIUS - 15.0
+		"snow": center = TerrainMath.SNOW_CENTER; radius = TerrainMath.SNOW_RADIUS - 20.0
+		"peak": center = Vector2(650, -650); radius = 120.0
+		"park": center = Vector2(700, 700); radius = 45.0
+		"market": center = Vector2(1135, 1135); radius = 60.0
+		"sea":
+			return Vector2(rng.randf_range(1800.0, 1950.0), rng.randf_range(-1900.0, 1900.0))
+		"anywhere":
+			return Vector2(rng.randf_range(-1900.0, 1900.0), rng.randf_range(-1900.0, 1900.0))
+		"wilderness":
+			for _try in range(200):
+				var wx := rng.randf_range(-1900.0, 1900.0)
+				var wz := rng.randf_range(-1900.0, 1900.0)
+				if TerrainMath.is_in_wilderness(wx, wz):
+					return Vector2(wx, wz)
+			return Vector2(700, 700)
+	var ang := rng.randf_range(0.0, TAU)
+	var rr := sqrt(rng.randf()) * radius
+	return Vector2(center.x + cos(ang) * rr, center.y + sin(ang) * rr)
+
+
+## v8 individual placement (trees / props / rocks / logs): road + water
+## clearance, terrain-height footing, optional box collision. Fallen logs
+## are scaled by length, not height, so they stay lying down.
+func _v8_place(path: String, spot: Vector2, target_h: float, yaw_deg: float, clearance: float, collision: bool, by_length: bool = false) -> bool:
+	if not TerrainMath.is_clear_of_road(spot.x, spot.y, clearance):
+		return false
+	if TerrainMath.is_in_water(spot.x, spot.y):
+		return false
+	var inst := GlbUtil.load_glb(path)
+	if inst == null:
+		return false
+	var holder := Node3D.new()
+	holder.name = "V8_" + path.get_file().get_basename()
+	holder.position = Vector3(spot.x, _ground_height(spot.x, spot.y, 2.0, 2.0), spot.y)
+	holder.rotation.y = deg_to_rad(yaw_deg)
+	holder.add_child(inst)
+	if by_length:
+		GlbUtil.normalize_to_length(inst, target_h)
+	else:
+		GlbUtil.normalize_to_height(inst, target_h)
+	add_child(holder)
+	if collision:
+		var box := GlbUtil.measure_aabb_collect(inst)
+		var body := StaticBody3D.new()
+		body.position = holder.position
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(maxf(box.size.x, 1.0), maxf(box.size.y, 1.0), maxf(box.size.z, 1.0))
+		col.shape = shape
+		col.position = Vector3(box.position.x + box.size.x * 0.5, box.position.y + box.size.y * 0.5, box.position.z + box.size.z * 0.5).rotated(Vector3.UP, holder.rotation.y)
+		body.add_child(col)
+		add_child(body)
+	placed_trees.append(spot)
+	_v8_tree_spots.append(spot)
+	if not _v8_placed_files.has(path):
+		_v8_placed_files[path] = true
+		v8_models_placed += 1
+	return true
+
+
+## v8 building placement: reuses _place_glb_building (road check, terrain
+## height footing, collision) and records the v8 counters.
+func _v8_place_building(path: String, spot: Vector2, target_h: float, yaw_deg: float) -> bool:
+	var holder := _place_glb_building(path, Vector3(spot.x, 0, spot.y), target_h, yaw_deg)
+	if holder == null:
+		return false
+	if not _v8_placed_files.has(path):
+		_v8_placed_files[path] = true
+		v8_models_placed += 1
+	v8_buildings_placed += 1
+	_v8_building_spots.append(spot)
+	return true
+
+
+func _build_v8_assets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8888
+	# 1. Hero fruit trees (full detail, one node each) — farm orchard,
+	# jungle edge and park lawn. (The orchard MultiMesh in v8_vegetation
+	# reuses the same models many more times.)
+	var fruit_files: Array[String] = []
+	for cat in ["apple_tree", "fruit_tree", "banana_plant", "coconut_tree"]:
+		fruit_files.append_array(_v8_glb_files(cat))
+	for i in range(fruit_files.size()):
+		for _try in range(8):
+			var zone: String = ["farm", "farm", "jungle", "park"][i % 4]
+			var spot := _v8_spot_in(zone, rng)
+			if _v8_place(fruit_files[i], spot, rng.randf_range(5.0, 11.0), rng.randf_range(0.0, 360.0), 7.0, false):
+				v8_trees_placed += 1
+				if not v8_spots.has("orchard"):
+					v8_spots["orchard"] = Vector3(spot.x, _ground_height(spot.x, spot.y, 2.0, 2.0), spot.y)
+				break
+	# 2. Flowers / grass / bushes in fields (farm, wilderness, valley, park).
+	var veg_files: Array[String] = []
+	for cat in ["flower", "grass", "bush"]:
+		veg_files.append_array(_v8_glb_files(cat))
+	for i in range(veg_files.size() * 4):
+		var path: String = veg_files[i % veg_files.size()]
+		var zone2: String = ["farm", "wilderness", "valley", "park"][i % 4]
+		var spot2 := _v8_spot_in(zone2, rng)
+		if _v8_place(path, spot2, rng.randf_range(0.5, 2.0), rng.randf_range(0.0, 360.0), 7.0, false):
+			if zone2 == "park" and not v8_spots.has("park"):
+				v8_spots["park"] = Vector3(spot2.x, _ground_height(spot2.x, spot2.y, 2.0, 2.0), spot2.y)
+	# 3. Rocks on the snow peaks, river banks and in the valley.
+	for path in _v8_glb_files("rock"):
+		for k in range(4):
+			var zone3: String = ["snow", "river", "valley", "peak"][k % 4]
+			var spot3 := _v8_spot_in(zone3, rng)
+			_v8_place(path, spot3, rng.randf_range(1.0, 3.5), rng.randf_range(0.0, 360.0), 7.0, false)
+	# 4. Fallen logs / branches / stumps lying in the jungle (by length).
+	for path in _v8_glb_files("fallen_log"):
+		for k in range(3):
+			var spot4 := _v8_spot_in("jungle", rng)
+			_v8_place(path, spot4, rng.randf_range(2.0, 4.5), rng.randf_range(0.0, 360.0), 7.0, false, true)
+	# 5. Mountains on the snow peaks and the main peak.
+	var mountain_files: Array[String] = _v8_glb_files("mountain")
+	for i in range(mountain_files.size()):
+		for _try in range(8):
+			var zone5: String = ["snow", "peak"][i % 2]
+			var spot5 := _v8_spot_in(zone5, rng)
+			if _v8_place(mountain_files[i], spot5, rng.randf_range(28.0, 45.0), rng.randf_range(0.0, 360.0), 9.0, false):
+				if not v8_spots.has("mountain"):
+					v8_spots["mountain"] = Vector3(spot5.x, _ground_height(spot5.x, spot5.y, 2.0, 2.0), spot5.y)
+				break
+	# 6. Waterfalls at the river fall and mid-river.
+	for path in _v8_glb_files("waterfall"):
+		for _try in range(8):
+			var spot6 := _v8_spot_in("river", rng)
+			if _v8_place(path, spot6, rng.randf_range(14.0, 20.0), 45.0, 7.0, false):
+				if not v8_spots.has("river"):
+					v8_spots["river"] = Vector3(spot6.x, _ground_height(spot6.x, spot6.y, 2.0, 2.0), spot6.y)
+				break
+	# 7a. Modern houses + villas in suburb / village / South Town.
+	var home_files: Array[String] = []
+	for cat in ["modern_house", "villa"]:
+		home_files.append_array(_v8_glb_files(cat))
+	for i in range(home_files.size()):
+		for _try in range(8):
+			var zone7: String = ["suburb", "village", "town2"][i % 3]
+			var spot7 := _v8_spot_in(zone7, rng)
+			if _v8_place_building(home_files[i], spot7, rng.randf_range(6.0, 10.0), rng.randf_range(0.0, 360.0)):
+				break
+	# 7b. Apartments + skyscrapers in the city (glass towers with roofs).
+	var tower_files: Array[String] = []
+	for cat in ["apartment", "skyscraper"]:
+		tower_files.append_array(_v8_glb_files(cat))
+	for i in range(tower_files.size()):
+		var target := rng.randf_range(12.0, 20.0)
+		if tower_files[i].contains("skyscraper") or tower_files[i].contains("radio"):
+			target = rng.randf_range(30.0, 45.0)
+		for _try in range(10):
+			var spot8 := _v8_spot_in("city", rng)
+			if _v8_place_building(tower_files[i], spot8, target, rng.randf_range(0.0, 360.0)):
+				if not v8_spots.has("buildings"):
+					v8_spots["buildings"] = Vector3(spot8.x, _ground_height(spot8.x, spot8.y, 2.0, 2.0), spot8.y)
+				break
+	# 7c. Restaurants in the city, hotels in the city + on the beach.
+	for path in _v8_glb_files("restaurant"):
+		for _try in range(8):
+			var spot9 := _v8_spot_in("city", rng)
+			if _v8_place_building(path, spot9, rng.randf_range(7.0, 10.0), rng.randf_range(0.0, 360.0)):
+				break
+	for i in range(_v8_glb_files("hotel").size()):
+		var hpath: String = _v8_glb_files("hotel")[i]
+		for _try in range(8):
+			var zone10: String = ["city", "beach"][i % 2]
+			var spot10 := _v8_spot_in(zone10, rng)
+			if _v8_place_building(hpath, spot10, rng.randf_range(10.0, 16.0), rng.randf_range(0.0, 360.0)):
+				break
+	# 7d. Factories + warehouses in the industrial zone.
+	var ind_files: Array[String] = []
+	for cat in ["factory", "warehouse"]:
+		ind_files.append_array(_v8_glb_files(cat))
+	for i in range(ind_files.size()):
+		for _try in range(8):
+			var spot11 := _v8_spot_in("industrial", rng)
+			if _v8_place_building(ind_files[i], spot11, rng.randf_range(8.0, 12.0), rng.randf_range(0.0, 360.0)):
+				break
+	# Screenshot fallbacks (zone centres) if a placement failed everywhere.
+	if not v8_spots.has("orchard"):
+		v8_spots["orchard"] = Vector3(TerrainMath.FARM_CENTER.x, TerrainMath.height_at(TerrainMath.FARM_CENTER.x, TerrainMath.FARM_CENTER.y), TerrainMath.FARM_CENTER.y)
+	if not v8_spots.has("park"):
+		v8_spots["park"] = Vector3(700, TerrainMath.height_at(700, 700), 700)
+	if not v8_spots.has("mountain"):
+		v8_spots["mountain"] = Vector3(TerrainMath.SNOW_CENTER.x, TerrainMath.height_at(TerrainMath.SNOW_CENTER.x, TerrainMath.SNOW_CENTER.y), TerrainMath.SNOW_CENTER.y)
+	if not v8_spots.has("river"):
+		v8_spots["river"] = Vector3(520, TerrainMath.height_at(520, -665), -665)
+	if not v8_spots.has("buildings"):
+		v8_spots["buildings"] = Vector3(400, TerrainMath.height_at(400, 400), 400)
+	print("[V8] assets placed: %d distinct models, %d hero trees, %d buildings, orchard %d, clusters %d" % [v8_models_placed, v8_trees_placed, v8_buildings_placed, v8_vegetation.orchard_count, v8_vegetation.cluster_count])
+
+
+# v8 audit: how many v8 tree/building placements sit on a road.
+func v8_road_violations() -> int:
+	var bad := 0
+	for p in _v8_tree_spots:
+		if not TerrainMath.is_clear_of_road(p.x, p.y, 6.5):
+			bad += 1
+	for p in _v8_building_spots:
+		if not TerrainMath.is_clear_of_road(p.x, p.y, 6.5):
+			bad += 1
+	if v8_vegetation != null:
+		bad += v8_vegetation.orchard_road_violations()
+	return bad
+
+
+# v8 audit: how many v8 buildings sit sunk into the terrain.
+func v8_sink_violations() -> int:
+	var bad := 0
+	for p in _v8_building_spots:
+		var key := "%s,%s" % [str(p.x), str(p.y)]
+		if not placed_building_bases.has(key):
+			continue
+		var base_y: float = placed_building_bases[key]
+		var top := TerrainMath.height_at(p.x, p.y)
+		for cx in [-6.0, 6.0]:
+			for cz in [-6.0, 6.0]:
+				top = maxf(top, TerrainMath.height_at(p.x + cx, p.y + cz))
+		if base_y < top - 0.6:
+			bad += 1
+	return bad
