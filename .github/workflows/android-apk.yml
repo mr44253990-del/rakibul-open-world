@@ -8,6 +8,22 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
     steps:
-      - uses: actions/checkout@v4
-      - run: echo android-minimal-ok
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Import project (generates .godot cache)
+        run: godot --headless --import --path .
+
+      - name: Build debug APK (no keystore needed)
+        run: |
+          mkdir -p build/android
+          godot --headless --path . --export-debug "Android" build/android/rakibul-open-world-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rakibul-open-world-android
+          path: build/android/*.apk
