@@ -1,7 +1,28 @@
 # APK Build — Rakibul Open World (Godot 4.3, Android)
 
 Date: 2026-11-27
-Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v7) and downloaded locally.
+Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v8) and downloaded locally.
+
+## v8 — debug + release APKs (2026-11-27, overnight mission)
+
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46053696067
+  (commit `48c6777`, branch `main`; push-triggered; success — a second duplicate
+  workflow_dispatch run 46053702850 also started; the push run is the one downloaded)
+- **Artifacts (needs GitHub login to download, on the run page → Artifacts):**
+  - `rakibul-open-world-android-debug` — `rakibul-open-world-debug.apk`, **266 MB**
+  - `rakibul-open-world-android-release` — `rakibul-open-world-release.apk`, **265 MB**
+  - `rakibul-open-world-release-keystore` — `release.keystore` (2.6 KB) + `release-keystore-info.txt`
+- **Local copies:** `~/workspace/exports/apk-build/rakibul-open-world-v8/`
+  (not committed to git — `exports/` is gitignored)
+- **Verified locally:** both files are valid Android packages
+  (`AndroidManifest.xml` present, 1757 entries each, arm64-v8a only,
+  `libgodot_android.so` 65 MB debug / 60 MB release, `classes.dex` present); both signed —
+  debug carries `META-INF/ANDROIDD.SF/RSA`, release carries `META-INF/RAKIBUL.SF/RSA`.
+- **Size — honest note:** release (265 MB) is barely smaller than debug (266 MB) — assets
+  dominate: 199 Poly Pizza GLBs + PBR textures. v8 is bigger than v7 (241 MB) because of
+  +51 new models. Real size cuts need asset work, not a different build type.
+- **Landscape:** the v8 APK is built from the project with `window/handheld/orientation=0`
+  (Landscape) — the game now launches in landscape on Android.
 
 ## v7 — debug + release APKs (2026-11-27)
 
