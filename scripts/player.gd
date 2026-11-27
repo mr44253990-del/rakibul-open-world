@@ -40,14 +40,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var sens := MOUSE_SENS * Settings.mouse_sensitivity
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * sens)
-		head.rotate_x(-event.relative.y * sens)
-		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-85.0), deg_to_rad(85.0))
+		apply_touch_look(Vector2(event.relative.x * sens, event.relative.y * sens))
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if not DisplayServer.is_touchscreen_available():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## v8: touch-look from the split-screen camera zone (TouchZones calls
+## this directly; captured-mouse look above uses the same path).
+## delta is already scaled by Settings.mouse_sensitivity. Drag right
+## looks right, drag up looks up; pitch clamps at +/-85 deg.
+func apply_touch_look(delta: Vector2) -> void:
+	if not active:
+		return
+	rotate_y(-delta.x)
+	head.rotate_x(-delta.y)
+	head.rotation.x = clampf(head.rotation.x, deg_to_rad(-85.0), deg_to_rad(85.0))
 
 
 func _physics_process(delta: float) -> void:

@@ -41,6 +41,13 @@ var reverse_mat: StandardMaterial3D = null
 var track_nodes: Array[Node3D] = []
 var track_dist: float = 0.0
 var _last_track_pos: Vector3 = Vector3.INF
+# v8: cabin interior (dashboard / steering wheel / seats / driver
+# figure) + in-car camera look offsets (reset on mode change).
+var interior: VehicleInterior = null
+var cam_yaw_offset: float = 0.0
+var cam_pitch_offset: float = 0.0
+var _last_car_cam_mode: int = -1
+var _player_rid: RID = RID()
 
 
 ## glb_path: real low-poly car model (Poly Pizza). When given, the GLB
@@ -126,6 +133,16 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 	camera.rotation_degrees = Vector3(-12, 0, 0)
 	camera.current = false
 	add_child(camera)
+	# v8: cabin interior (dashboard / steering wheel / seats + seated
+	# driver figure). GLB cars that already carry interior meshes keep
+	# them; only the steering wheel + head anchor are added then. The
+	# interior is fitted to the GLB roof height so nothing pokes out.
+	var glb_roof := 0.0
+	if glb_model != null:
+		glb_roof = GlbUtil.measure_aabb_collect(glb_model).end.y
+	interior = VehicleInterior.new()
+	add_child(interior)
+	interior.build_for(kind, body_len, VehicleInterior.has_glb_interior(glb_model), glb_roof)
 
 
 func _red_mat() -> StandardMaterial3D:
@@ -445,6 +462,78 @@ func _ready() -> void:
 	add_child(engine_player)
 
 
+## v8: touch-drag look while driving (called by TouchZones). Drag
+## right looks right, drag up looks up; offsets reset on mode change.
+func apply_look_delta(d: Vector2) -> void:
+	if not driving:
+		return
+	cam_yaw_offset = clampf(cam_yaw_offset - d.x, -1.2, 1.2)
+	cam_pitch_offset = clampf(cam_pitch_offset - d.y, -0.45, 0.6)
+
+
+## v8: poses the CarCamera for the current Game.car_camera_mode.
+## 0 = third-person chase, 1 = first-person interior (driver's head:
+## dashboard + steering wheel visible), 2 = high-angle. Chase and
+## high-angle are pulled in front of obstacles (raycast); the interior
+## camera sits inside the cabin so it is never clamped. Main sets the
+## mode on CAM; this enforces the pose every physics frame while
+## driving, so Main's one-shot pose can never drift out of sync.
+func update_car_camera(clamp_collision: bool = true) -> void:
+	if not driving or cam == null:
+		return
+	if Game.car_camera_mode != _last_car_cam_mode:
+		_last_car_cam_mode = Game.car_camera_mode
+		cam_yaw_offset = 0.0
+		cam_pitch_offset = 0.0
+	var base_pos := Vector3.ZERO
+	var base_rot := Vector3.ZERO
+	match Game.car_camera_mode:
+		0:
+			base_pos = Vector3(0, 3.4, 7.5)
+			base_rot = Vector3(deg_to_rad(-12), 0, 0)
+		1:
+			base_pos = interior.driver_head_local if interior != null else Vector3(0, 1.7, 0.4)
+			base_rot = Vector3.ZERO
+		2:
+			base_pos = Vector3(0, 16.0, 6.0)
+			base_rot = Vector3(deg_to_rad(-62), 0, 0)
+	if clamp_collision and Game.car_camera_mode != 1:
+		base_pos = _clamp_cam_position(base_pos)
+	cam.position = base_pos
+	cam.rotation = Vector3(base_rot.x + cam_pitch_offset, base_rot.y + cam_yaw_offset, 0.0)
+	if interior != null:
+		interior.set_first_person(Game.car_camera_mode == 1)
+
+
+## Raycast from the cabin to the desired camera spot; pull the camera
+## in front of the first obstacle so it never clips through a building
+## or wall. Self + the (hidden) player are excluded.
+func _clamp_cam_position(desired_local: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return desired_local
+	var from_g: Vector3 = global_transform * Vector3(0, 1.5, 0)
+	var to_g: Vector3 = global_transform * desired_local
+	var query := PhysicsRayQueryParameters3D.create(from_g, to_g)
+	var exclude: Array[RID] = [get_rid()]
+	if _player_rid.is_valid():
+		exclude.append(_player_rid)
+	elif get_tree() != null and get_tree().current_scene != null:
+		var p := get_tree().current_scene.get_node_or_null("Player")
+		if p != null:
+			_player_rid = p.get_rid()
+			exclude.append(_player_rid)
+	query.exclude = exclude
+	var result := space.intersect_ray(query)
+	if result.is_empty():
+		return desired_local
+	var hit: Vector3 = result["position"]
+	var dir := to_g - from_g
+	var dist := minf(maxf(from_g.distance_to(hit) - 0.5, 1.0), dir.length())
+	var clamped_g := from_g + dir.normalized() * dist
+	return global_transform.affine_inverse() * clamped_g
+
+
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -549,6 +638,12 @@ func _physics_process(delta: float) -> void:
 	velocity.x = hv.x
 	velocity.z = hv.z
 	move_and_slide()
+	# v8: seated driver figure + steering wheel spin + camera modes.
+	if interior != null:
+		interior.set_driving(driving)
+		if driving:
+			interior.set_steer(steer_angle)
+			update_car_camera()
 	if driving:
 		Game.speed_kmh = absf(speed) * 3.6
 		Game.gear = "R" if speed < -0.5 else ("N" if absf(speed) < 0.5 else "D")
