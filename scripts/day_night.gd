@@ -20,6 +20,13 @@ var sky_mat: ProceduralSkyMaterial
 var world: WorldBuilder
 var hold_lights: bool = false # diagnostic: stop DayNight re-applying lights
 var cloud_drift_mult: float = 1.0
+# v8: preset-driven atmosphere. fog_factor multiplies fog density,
+# cloud_density hides a fraction of the clouds, golden_hour is the
+# 0..1 strength of the sunrise/sunset warm window this frame.
+var fog_factor: float = 1.0
+var cloud_density: float = 0.75
+var golden_hour: float = 0.0
+var _weather_node: Node = null # cached sibling WeatherManager (may be null)
 
 
 func build(world_builder: WorldBuilder) -> void:
@@ -58,6 +65,33 @@ func build(world_builder: WorldBuilder) -> void:
 	_build_stars()
 	_build_moon_disc()
 	_build_clouds()
+	apply_quality()
+
+
+## v8: re-read preset atmosphere (fog + cloud density). Called at
+## build() and after any preset change via apply_quality().
+func apply_quality() -> void:
+	fog_factor = Settings.fog_density_factor
+	cloud_density = Settings.cloud_density
+	_apply_cloud_density()
+
+
+## v8: show only a preset fraction of the clouds (Low = half the sky).
+func _apply_cloud_density() -> void:
+	var show := int(ceil(float(clouds.size()) * clampf(cloud_density, 0.0, 1.0)))
+	for i in range(clouds.size()):
+		clouds[i].visible = i < show
+
+
+## v8: golden-hour strength for a time of day (pure function, testable):
+## 1.0 at sun elevation ~0.15 (just after sunrise / before sunset),
+## 0.0 at noon and at night.
+static func golden_hour_factor(time_hour: float) -> float:
+	var sun_angle := (time_hour - 6.0) / 12.0 * PI
+	var elevation := sin(sun_angle)
+	if elevation < -0.05 or elevation > 0.35:
+		return 0.0
+	return clampf(1.0 - absf(elevation - 0.15) / 0.2, 0.0, 1.0)
 
 
 func _star_texture() -> ImageTexture:
@@ -198,8 +232,11 @@ func _process(delta: float) -> void:
 	elif Game.weather_rain:
 		sun.light_energy *= 0.35
 	var sun_col := Color(1.0, 0.95, 0.85)
-	if elevation < 0.35 and elevation > -0.1:
-		sun_col = Color(1.0, 0.55, 0.25) # golden hour
+	# v8: golden hour — warm low sun + warm ambient tint, strength
+	# from the shared golden_hour_factor() (also used by self-check).
+	golden_hour = golden_hour_factor(t)
+	if golden_hour > 0.0:
+		sun_col = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.5, 0.18), golden_hour)
 	sun.light_color = sun_col
 	# Moonlight at night.
 	moon.light_energy = night * 0.35
@@ -212,6 +249,8 @@ func _process(delta: float) -> void:
 	# Clouds drift and dim at night (v3: storm = faster + darker).
 	cloud_drift_mult = 3.0 if Game.weather_storm else (1.6 if Game.weather_rain else 1.0)
 	for c in clouds:
+		if not c.visible:
+			continue # v8: hidden by preset cloud density
 		c.position.x += float(c.get_meta("drift")) * cloud_drift_mult * delta
 		if c.position.x > 950.0:
 			c.position.x = -950.0
@@ -247,9 +286,18 @@ func _process(delta: float) -> void:
 	sky_mat.sun_angle_max = 30.0
 	# Environment ambient + fog.
 	var env := world_env.environment
-	env.ambient_light_energy = lerpf(0.65, 0.12, night) * (1.0 - overcast * 0.45)
+	# v8: lightning flash from the sibling WeatherManager (cached
+	# lookup; silently 0 if Weather does not exist yet).
+	var flash := 0.0
+	if _weather_node == null or not is_instance_valid(_weather_node):
+		_weather_node = get_parent().get_node_or_null("Weather") if get_parent() else null
+	if _weather_node:
+		flash = float(_weather_node.get("lightning_flash"))
+	env.ambient_light_energy = lerpf(0.65, 0.12, night) * (1.0 - overcast * 0.45) + flash * 0.45
+	# v8: golden hour warms the ambient light, lightning cools it.
+	env.ambient_light_color = Color(1, 1, 1).lerp(Color(1.0, 0.72, 0.45), golden_hour * 0.6).lerp(Color(0.75, 0.85, 1.0), flash * 0.7)
 	if Settings.quality > 0:
-		env.fog_density = lerpf(0.0008, 0.0018, night) + (0.004 if Game.weather_rain else 0.0) + (0.012 if Game.weather_fog else 0.0)
+		env.fog_density = (lerpf(0.0008, 0.0018, night) + (0.004 if Game.weather_rain else 0.0) + (0.012 if Game.weather_fog else 0.0)) * fog_factor
 	env.fog_light_color = sky_mat.sky_horizon_color
 	if world and not hold_lights:
 		world.set_night_lights(night)
@@ -259,3 +307,29 @@ func formatted_time() -> String:
 	var h := int(Game.time_hour)
 	var m := int((Game.time_hour - h) * 60.0)
 	return "%02d:%02d" % [h, m]
+
+
+## v8: self-checks for the self-test. Returns {"ok": bool, "failures": Array}.
+func self_check() -> Dictionary:
+	var failures: Array[String] = []
+	if golden_hour_factor(7.0) <= 0.0:
+		failures.append("golden hour missing at 07:00 (sunrise)")
+	if golden_hour_factor(18.0) <= 0.0:
+		failures.append("golden hour missing at 18:00 (sunset)")
+	if golden_hour_factor(12.0) != 0.0:
+		failures.append("golden hour wrongly active at noon")
+	if golden_hour_factor(0.0) != 0.0:
+		failures.append("golden hour wrongly active at midnight")
+	if fog_factor <= 0.0:
+		failures.append("fog factor <= 0")
+	if clouds.size() != 12:
+		failures.append("cloud count != 12 (got %d)" % clouds.size())
+	var visible_clouds := 0
+	for c in clouds:
+		if c.visible:
+			visible_clouds += 1
+	if visible_clouds <= 0 or visible_clouds > clouds.size():
+		failures.append("visible cloud count out of range")
+	if sun == null or world_env == null:
+		failures.append("sun or world environment missing")
+	return {"ok": failures.is_empty(), "failures": failures}
