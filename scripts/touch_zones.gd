@@ -200,6 +200,15 @@ static func selftest_checks(h: HUD) -> Array:
 	out.append(["v8 touch mode preserved", Settings.touch_mode in ["always", "auto", "hide"]])
 	out.append(["v8 touch zones below buttons", z != null and h.onfoot_controls != null and z.get_index() < h.onfoot_controls.get_index()])
 	if z != null and h.player != null and h.player.active and h.joystick != null and h.joystick.visible:
+		# Positions relative to the real viewport size (headless runs
+		# have a tiny 64x64 viewport; the game is 1280x720). _on_touch
+		# zones by the same viewport size, so these must match it.
+		var vs := z.get_viewport().get_visible_rect().size
+		if vs.x < 10.0 or vs.y < 10.0:
+			vs = Vector2(1280, 720)
+		var joy_pos := Vector2(vs.x * 0.16, vs.y * 0.7)
+		var cam_pos := Vector2(vs.x * 0.78, vs.y * 0.55)
+		var cam_drag := cam_pos + Vector2(-vs.x * 0.08, -vs.y * 0.07)
 		var yaw0 := h.player.rotation.y
 		var joy0 := Game.joy_vector
 		# Two simultaneous touches: camera finger (index 5, right half)
@@ -207,32 +216,32 @@ static func selftest_checks(h: HUD) -> Array:
 		var t1 := InputEventScreenTouch.new()
 		t1.index = 5
 		t1.pressed = true
-		t1.position = Vector2(1000, 400)
+		t1.position = cam_pos
 		z._gui_input(t1)
 		var t2 := InputEventScreenTouch.new()
 		t2.index = 6
 		t2.pressed = true
-		t2.position = Vector2(200, 500)
+		t2.position = joy_pos
 		z._gui_input(t2)
 		out.append(["v8 multitouch tracks both indices", z.cam_index == 5 and z.joy_index == 6])
 		out.append(["v8 camera touch is not joystick", not h.joystick.dragging or z.joy_index == 6])
 		out.append(["v8 joystick drag starts", h.joystick.dragging and h.joystick.drag_id == 6])
 		var d1 := InputEventScreenDrag.new()
 		d1.index = 5
-		d1.position = Vector2(900, 350)
-		d1.relative = Vector2(-100, -50)
+		d1.position = cam_drag
+		d1.relative = cam_drag - cam_pos
 		z._gui_input(d1)
 		out.append(["v8 camera drag rotates player", not is_equal_approx(h.player.rotation.y, yaw0)])
 		var r1 := InputEventScreenTouch.new()
 		r1.index = 5
 		r1.pressed = false
-		r1.position = Vector2(900, 350)
+		r1.position = cam_drag
 		z._gui_input(r1)
 		out.append(["v8 releasing camera keeps joystick", z.cam_index == -1 and z.joy_index == 6 and h.joystick.dragging])
 		var r2 := InputEventScreenTouch.new()
 		r2.index = 6
 		r2.pressed = false
-		r2.position = Vector2(200, 500)
+		r2.position = joy_pos
 		z._gui_input(r2)
 		out.append(["v8 releasing joystick resets vector", z.joy_index == -1 and h.joystick.value == Vector2.ZERO and Game.joy_vector == Vector2.ZERO])
 		h.player.rotation.y = yaw0
