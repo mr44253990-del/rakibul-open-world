@@ -77,6 +77,24 @@ jobs:
           fi
           echo "Android SDK: $SDK_DIR"
           test -d "$SDK_DIR/build-tools" || { echo "ERROR: Android SDK not found"; exit 1; }
+          ls "$SDK_DIR/build-tools" 2>/dev/null; ls -d "$SDK_DIR/platforms"/android-* 2>/dev/null || true
+
+          # 2b. Godot 4.3 targets SDK 34 and fails export ("configuration
+          # errors", empty detail) when build-tools 34.0.0 / platform
+          # android-34 are missing -- the image only ships build-tools
+          # 33.0.2. Install the matching platform + build tools.
+          SDM=""
+          for cand in "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/cmdline-tools/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"; do
+            if [ -x "$cand" ]; then SDM="$cand"; break; fi
+          done
+          if [ -n "$SDM" ]; then
+            echo "sdkmanager: $SDM"
+            yes | "$SDM" --licenses >/dev/null 2>&1 || true
+            "$SDM" "platforms;android-34" "build-tools;34.0.0" "platform-tools" || echo "WARNING: sdkmanager install failed, continuing"
+            ls "$SDK_DIR/build-tools" 2>/dev/null
+          else
+            echo "WARNING: sdkmanager not found, cannot install build-tools 34.0.0"
+          fi
 
           # 3. Locate Java (install a JDK if the image has none)
           if ! command -v java >/dev/null 2>&1; then
