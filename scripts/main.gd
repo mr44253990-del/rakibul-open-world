@@ -51,12 +51,29 @@ var _inside_interior: int = -1
 var _swim_splash_timer: float = 0.0
 var _siren_on: bool = false
 var _sound: Node = null
+# v6 managers.
+var smart_ai: SmartAI = null
+var traffic_v2: TrafficAIv2 = null
+var police_ai: PoliceAI = null
+var wildlife_ai: WildlifeAI = null
+var road_system: RoadSystem = null
+var v6_sets: V6Sets = null
+var world_events: WorldEvents = null
+var taxi_system: TaxiSystem = null
+var v6_hud: V6HUD = null
+var pool: ObjectPool = null
+var taxi_car: Car = null
+var tour6_mode: bool = false
+var tour6_timer: float = 0.0
+var tour6_step: int = -1
+var _rain_on: bool = false
 
 
 func _ready() -> void:
 	tour_mode = "--tour" in OS.get_cmdline_user_args()
 	selftest_mode = "--selftest" in OS.get_cmdline_user_args()
 	uitour_mode = "--uitour" in OS.get_cmdline_user_args()
+	tour6_mode = "--tour6" in OS.get_cmdline_user_args()
 	Settings.load_settings()
 	_setup_input_map()
 	var sound := SoundManager.new()
@@ -181,6 +198,48 @@ func _ready() -> void:
 	traffic.name = "Traffic"
 	add_child(traffic)
 	traffic.build(ai_cars, bus_car, npcs[8])
+	# v6: AI / roads / sets / events / taxi / smart HUD.
+	pool = ObjectPool.new()
+	pool.name = "ObjectPool"
+	add_child(pool)
+	road_system = RoadSystem.new()
+	road_system.name = "RoadSystem"
+	add_child(road_system)
+	road_system.build()
+	v6_sets = V6Sets.new()
+	v6_sets.name = "V6Sets"
+	add_child(v6_sets)
+	v6_sets.build()
+	smart_ai = SmartAI.new()
+	smart_ai.name = "SmartAI"
+	add_child(smart_ai)
+	smart_ai.build(npcs, player)
+	traffic_v2 = TrafficAIv2.new()
+	traffic_v2.name = "TrafficAIv2"
+	add_child(traffic_v2)
+	traffic_v2.build(traffic, ai_cars, player)
+	police_ai = PoliceAI.new()
+	police_ai.name = "PoliceAI"
+	add_child(police_ai)
+	police_ai.build(police_chase, npcs[8], player, world)
+	wildlife.cars = cars
+	wildlife_ai = WildlifeAI.new()
+	wildlife_ai.name = "WildlifeAI"
+	add_child(wildlife_ai)
+	wildlife_ai.build(wildlife, player, cars)
+	world_events = WorldEvents.new()
+	world_events.name = "WorldEvents"
+	add_child(world_events)
+	world_events.build(traffic_v2, npcs, player, pool)
+	taxi_system = TaxiSystem.new()
+	taxi_system.name = "TaxiSystem"
+	add_child(taxi_system)
+	taxi_system.build(taxi_car, player)
+	v6_hud = V6HUD.new()
+	v6_hud.name = "V6HUD"
+	add_child(v6_hud)
+	v6_hud.build(traffic_v2, world_events, taxi_system)
+	v6_hud.visible = false
 	# Missions.
 	missions = MissionManager.new()
 	missions.name = "Missions"
@@ -207,9 +266,12 @@ func _ready() -> void:
 	menu.quit_requested.connect(func(): get_tree().quit())
 	Game.in_menu = true
 	apply_settings()
-	if tour_mode or selftest_mode or uitour_mode:
-		print("[BOOT] auto-play (tour/selftest/uitour)")
+	if tour_mode or selftest_mode or uitour_mode or tour6_mode:
+		print("[BOOT] auto-play (tour/selftest/uitour/tour6)")
 		_on_play_requested(false)
+		if tour6_mode:
+			hud.touch_controls.visible = false
+			print("[TOUR6] v6 screenshot tour mode enabled")
 		if tour_mode:
 			hud.touch_controls.visible = false
 			print("[TOUR] screenshot tour mode enabled")
@@ -250,6 +312,8 @@ func _on_play_requested(continue_game: bool) -> void:
 	Game.paused = false
 	get_tree().paused = false
 	hud.visible = true
+	if v6_hud:
+		v6_hud.visible = true
 	hud.touch_controls.visible = Settings.touch_visible and DisplayServer.is_touchscreen_available() and not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false))
 	player.active = true
 	player.visible = true
@@ -274,7 +338,7 @@ func _on_play_requested(continue_game: bool) -> void:
 		hud.bind(player, cars, npcs, missions)
 		Game.show_toast("Save loaded — welcome back!")
 	else:
-		Game.show_toast("Welcome to Rakibul Open World v5! Start your mission.")
+		Game.show_toast("Welcome to Rakibul Open World v6! Start your mission.")
 	apply_settings()
 
 
@@ -522,6 +586,22 @@ func _spawn_cars() -> void:
 			car.ai_waypoints = _road_points([Vector2(0, -150), Vector2(600, -150)])
 		car.ai_index = int(d[3]) % car.ai_waypoints.size()
 		ai_cars.append(car)
+	# v6: new vehicles — motorcycle, bicycle, ambulance, fire truck,
+	# delivery van, taxi (code-built bodies in car.gd).
+	var v6_defs: Array = [
+		[Color(0.95, 0.8, 0.1), "Motorcycle", Vector3(60.0, 0, 60.0), 90.0, 2.4, "motorcycle"],
+		[Color(0.2, 0.8, 0.3), "Bicycle", Vector3(70.0, 0, 60.0), 90.0, 1.9, "bicycle"],
+		[Color(0.95, 0.95, 0.95), "Ambulance", Vector3(600.0, 0, 640.0), 0.0, 5.0, "ambulance"],
+		[Color(0.85, 0.1, 0.1), "FireTruck", Vector3(360.0, 0, 620.0), 90.0, 6.5, "firetruck"],
+		[Color(0.3, 0.5, 0.9), "DeliveryVan", Vector3(1150.0, 0, 1200.0), 0.0, 5.2, "van"],
+		[Color(0.95, 0.8, 0.1), "Taxi", Vector3(420.0, 0, 300.0), 180.0, 4.4, "taxi"],
+	]
+	for d in v6_defs:
+		var vcar := Car.new()
+		vcar.build(d[0], String(d[1]), "", float(d[4]), String(d[5]))
+		_place_car(vcar, d[2], float(d[3]))
+		if String(d[5]) == "taxi":
+			taxi_car = vcar
 
 
 func _road_points(pts: Array[Vector2]) -> Array[Vector3]:
@@ -591,6 +671,11 @@ func _spawn_npcs() -> void:
 			[Vector2(398, -178)], "stand", 1.9],
 		["Hasan", "res://assets/poly-pizza/characters/Voxel_Character_Male.glb",
 			[Vector2(404, 272)], "stand", 1.85],
+		# v6: construction worker + gas station attendant.
+		["Kamal", "res://assets/poly-pizza/characters/Block_Character.glb",
+			[Vector2(1180, -1050), Vector2(1200, -1050), Vector2(1200, -1030), Vector2(1180, -1030)], "walk", 1.8],
+		["Roni", "res://assets/poly-pizza/characters/Character.glb",
+			[Vector2(680, 340)], "stand", 1.75],
 	]
 	for d in defs:
 		var npc := NPC.new()
@@ -647,6 +732,12 @@ func _process(delta: float) -> void:
 			tour_capture_timer -= delta
 			if tour_capture_timer <= 0.0:
 				_capture_viewport(tour_capture_name)
+	if tour6_mode:
+		_run_tour6(delta)
+		if tour_capture_timer > 0.0:
+			tour_capture_timer -= delta
+			if tour_capture_timer <= 0.0:
+				_capture_viewport(tour_capture_name)
 	if uitour_mode:
 		_run_uitour(delta)
 		if tour_capture_timer > 0.0:
@@ -664,6 +755,15 @@ func _process(delta: float) -> void:
 		Game.joy_horn_pressed = false
 		if _sound:
 			_sound.play_horn()
+			# v6: horn is heard by nearby NPCs (perception).
+			Game.last_horn_pos = player.global_position
+			Game.last_horn_tick = Time.get_ticks_msec()
+			if smart_ai:
+				smart_ai.notify_horn(player.global_position)
+	# v6: rain ambience follows the weather (change-only).
+	if _sound and _sound.has_method("set_rain_ambient") and Game.weather_rain != _rain_on:
+		_rain_on = Game.weather_rain
+		_sound.set_rain_ambient(_rain_on)
 	if Game.joy_camera_pressed:
 		Game.joy_camera_pressed = false
 		cycle_camera()
@@ -981,6 +1081,11 @@ func _do_shoot() -> void:
 	# the weapon system is not ready yet.
 	if weapon_system and not Game.current_weapon.is_empty():
 		weapon_system.shoot()
+		# v6: gunshot perception — nearby NPCs hear it and flee.
+		Game.last_gunshot_pos = player.global_position
+		Game.last_gunshot_tick = Time.get_ticks_msec()
+		if smart_ai:
+			smart_ai.notify_gunshot(player.global_position)
 		return
 	if not Game.has_gun or Game.ammo <= 0:
 		if Game.has_gun:
@@ -989,6 +1094,10 @@ func _do_shoot() -> void:
 	Game.ammo -= 1
 	if _sound:
 		_sound.play_gunshot()
+	Game.last_gunshot_pos = player.global_position
+	Game.last_gunshot_tick = Time.get_ticks_msec()
+	if smart_ai:
+		smart_ai.notify_gunshot(player.global_position)
 	Game.add_wanted(1)
 	var best: NPC = null
 	var best_d := 30.0
@@ -1047,6 +1156,9 @@ func _try_enter_car() -> void:
 	Game.vehicle_condition = 100.0
 	apply_camera_mode()
 	Game.show_toast("You are driving — W/S speed, A/D steering, E to get out.")
+	# v6: entering the taxi starts an autopilot ride to a destination.
+	if car.vehicle_kind == "taxi" and taxi_system:
+		taxi_system.start_ride()
 
 
 func _eject_driver(car: Car) -> void:
@@ -1065,6 +1177,11 @@ func _exit_car() -> void:
 	if active_car == null:
 		return
 	var car := active_car
+	# v6: leaving the taxi mid-ride cancels the ride (no fare).
+	if taxi_system and taxi_system.ride_active and car == taxi_car:
+		taxi_system.ride_active = false
+		car.ai_mode = false
+		Game.show_toast("Taxi ride cancelled.")
 	active_car = null
 	car.driving = false
 	missions.active_car = null
@@ -1107,6 +1224,9 @@ func _run_tour(delta: float) -> void:
 		0:
 			menu.hide_all()
 			_on_play_requested(false)
+			# v6 tour: hide the top-centre mission banner so 3D set
+			# labels are not hidden behind it in the screenshots.
+			hud.mission_banner.visible = false
 			weather.set_weather("Sunny")
 			_set_tour_view(Vector3(720, 0, -580), 162.0, -3.0, 10.0)
 			print("[TOUR] v5-0 massive world vista (mountains + city + sea)")
@@ -1149,6 +1269,96 @@ func _set_tour_view(pos: Vector3, yaw_deg: float, pitch_deg: float, hour: float)
 	player.rotation.y = deg_to_rad(yaw_deg)
 	player.head.rotation.x = deg_to_rad(pitch_deg)
 	player.velocity = Vector3.ZERO
+
+
+# ------------------------------------------------------------------ v6 tour
+# Captures screenshots/v6_*.png: AI traffic jam + signal, realistic
+# road + sign, construction set, gas station, market, police chase,
+# wildlife, highway overpass.
+func _run_tour6(delta: float) -> void:
+	tour6_timer += delta
+	var step := int(tour6_timer / 3.0)
+	if step == tour6_step:
+		return
+	tour6_step = step
+	tour_capture_timer = 0.7
+	tour_capture_name = "v6_%d" % step
+	match step:
+		0:
+			menu.hide_all()
+			_on_play_requested(false)
+			# v6 tour: hide the top-centre mission banner so 3D set
+			# labels are not hidden behind it in the screenshots.
+			hud.mission_banner.visible = false
+			weather.set_weather("Sunny")
+			if traffic_v2:
+				traffic_v2.trigger_jam()
+				# Put the jammed cars on the avenue ahead of the camera
+				# so the jam is actually visible in the shot.
+				var jam_spots: Array[Vector3] = [
+					Vector3(397, 0, 342), Vector3(403, 0, 360), Vector3(397, 0, 378),
+				]
+				for i in range(mini(3, ai_cars.size())):
+					var jc := ai_cars[i]
+					jc.global_position = Vector3(jam_spots[i].x, TerrainMath.height_at(jam_spots[i].x, jam_spots[i].z) + 0.2, jam_spots[i].z)
+					jc.rotation.y = deg_to_rad(180.0)
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -2.0, 10.0)
+			print("[TOUR6] v6-0 AI traffic jam + signal")
+		1:
+			# On the avenue itself, looking straight at the sign 12 m
+			# ahead (Sumi at 398,272 is behind the camera here).
+			_set_tour_view(Vector3(400, 0, 288), 180.0, -2.0, 10.0)
+			print("[TOUR6] v6-1 realistic road + City Center sign")
+		2:
+			if traffic_v2:
+				traffic_v2.clear_jam()
+			_set_tour_view(Vector3(1150, 0, -1010), -50.0, -2.0, 10.0)
+			print("[TOUR6] v6-2 construction site set")
+		3:
+			_set_tour_view(Vector3(665, 0, 315), -135.0, -2.0, 10.0)
+			print("[TOUR6] v6-3 gas station set")
+		4:
+			if world_events:
+				world_events.trigger_event("market_crowd")
+			_set_tour_view(Vector3(1135, 0, 1135), -135.0, -2.0, 11.0)
+			print("[TOUR6] v6-4 market set + crowd")
+		5:
+			Game.wanted_stars = 2
+			Game.wanted = true
+			if police_chase.size() > 0 and police_chase[0] != null:
+				police_chase[0].global_position = Vector3(410, TerrainMath.height_at(410, 330) + 0.2, 330)
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -2.0, 10.0)
+			print("[TOUR6] v6-5 police chase + roadblock")
+		6:
+			Game.wanted_stars = 0
+			Game.wanted = false
+			if traffic_v2:
+				traffic_v2.clear_jam()
+			# Bring 3 deer into view ahead of the camera and hold them
+			# grazing (otherwise the jungle shot shows trees, no animals).
+			var deer_spots: Array[Vector3] = [
+				Vector3(-530, 0, -430), Vector3(-540, 0, -418), Vector3(-518, 0, -442),
+			]
+			var placed := 0
+			for a in wildlife.animals:
+				if String(a["name"]) != "Deer" or placed >= 3:
+					continue
+				var node: Node3D = a["node"]
+				var ds: Vector3 = deer_spots[placed]
+				node.global_position = Vector3(ds.x, TerrainMath.height_at(ds.x, ds.z), ds.z)
+				a["state"] = "graze"
+				a["timer"] = 30.0
+				placed += 1
+			_set_tour_view(Vector3(-515, 0, -415), 45.0, -2.0, 10.0)
+			print("[TOUR6] v6-6 wildlife in the jungle")
+		7:
+			if traffic_v2:
+				traffic_v2.clear_jam()
+			_set_tour_view(Vector3(0, 0, -1365), 0.0, 2.0, 12.0)
+			print("[TOUR6] v6-7 highway overpass")
+		_:
+			print("[TOUR6] done, quitting")
+			get_tree().quit()
 
 
 # ------------------------------------------------------------------ v4-UI tour
@@ -1247,8 +1457,8 @@ func _run_selftest(delta: float) -> void:
 			_check("minimap exists", hud.minimap != null)
 			_check("full map exists", hud.full_map != null)
 			_check("player active", player.active)
-			_check("25 npcs (v5: +farmer/explorer/guard)", npcs.size() == 25)
-			_check("18 cars", cars.size() == 18)
+			_check("27 npcs (v6: +construction worker/gas attendant)", npcs.size() == 27)
+			_check("24 cars (v6: +motorcycle/bicycle/ambulance/fire truck/van/taxi)", cars.size() == 24)
 			_check("6 missions", missions.missions.size() == 6)
 			_check("4 traffic lights", traffic.lights.size() == 4)
 			_check("10 ai cars", ai_cars.size() == 10)
@@ -1322,6 +1532,46 @@ func _run_selftest(delta: float) -> void:
 			_check("5 weapon defs", Game.WEAPON_DEFS.size() == 5)
 			_check("third-person camera exists", third_cam != null)
 			_check("fps hidden by default", Settings.show_fps == false)
+			# v6 static checks.
+			_check("v6 road system exists", road_system != null)
+			_check("v6 zebra crossings 4", road_system.zebra_count == 4)
+			_check("v6 road signs 8", road_system.sign_count == 8)
+			_check("v6 turn arrows 4", road_system.arrow_count == 4)
+			_check("v6 potholes 6", road_system.pothole_count == 6)
+			_check("v6 guardrails 16", road_system.guardrail_count == 16)
+			_check("v6 parking bays 8", road_system.parking_bays == 8)
+			_check("v6 road props clear of driving lane", road_system.placement_violations() == 0)
+			_check("v6 road type city avenue", road_system.road_type_at(400, 400) == "city avenue")
+			_check("v6 road type highway", road_system.road_type_at(0, -1000) == "highway")
+			_check("v6 road type desert", road_system.road_type_at(820, 820) == "desert")
+			_check("v6 sets 10", v6_sets.set_count == 10)
+			_check("v6 props >= 30", v6_sets.prop_count >= 30)
+			_check("v6 sets clear of roads", v6_sets.placement_violations() == 0)
+			_check("v6 smart ai exists", smart_ai != null)
+			_check("v6 nav region exists", smart_ai.nav_region != null and smart_ai.nav_region.navigation_mesh != null)
+			_check("v6 nav agents >= 1", smart_ai.agents.size() >= 1)
+			_check("v6 nav path ok", smart_ai.nav_path_ok())
+			_check("v6 routine shop morning", smart_ai.routine_name(8.0) == "shop")
+			_check("v6 routine park noon", smart_ai.routine_name(13.0) == "park")
+			_check("v6 routine home night", smart_ai.routine_name(22.0) == "home")
+			_check("v6 traffic ai exists", traffic_v2 != null)
+			_check("v6 police ai exists", police_ai != null)
+			_check("v6 wildlife ai exists", wildlife_ai != null)
+			_check("v6 world events exists", world_events != null)
+			_check("v6 taxi exists", taxi_system != null and taxi_car != null)
+			_check("v6 taxi kind", taxi_car.vehicle_kind == "taxi")
+			_check("v6 motorcycle exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "motorcycle"))
+			_check("v6 bicycle exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "bicycle"))
+			_check("v6 ambulance exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "ambulance"))
+			_check("v6 fire truck exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "firetruck"))
+			_check("v6 delivery van exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "van"))
+			_check("v6 v6hud exists", v6_hud != null)
+			_check("v6 hud weather text", v6_hud.status_text().contains("Sunny"))
+			_check("v6 sound surface footsteps", _sound.has_method("play_footstep_surface"))
+			_check("v6 sound spatial", _sound.has_method("play_spatial"))
+			_check("v6 object pool exists", pool != null)
+			_check("v6 wildlife flock wired", wildlife.flock_centre == wildlife_ai.flock_centre)
+			_check("v6 wildlife cars wired", wildlife.cars.size() == cars.size())
 			selftest_stage = 1
 			selftest_timer = 0.0
 		1:
@@ -1640,6 +1890,73 @@ func _run_selftest(delta: float) -> void:
 			_check("minimap poi has hospital", hud.minimap.pois.any(func(p: Dictionary) -> bool: return String(p["kind"]) == "hospital"))
 			_check("minimap poi has atm", hud.minimap.pois.any(func(p: Dictionary) -> bool: return String(p["kind"]) == "atm"))
 			_check("minimap world-to-map round trip", hud.minimap.map_to_world(hud.minimap.world_to_map(Vector2(400, 400))).distance_to(Vector2(400, 400)) < 1.0)
+			selftest_stage = 26
+			selftest_timer = 0.0
+		26:
+			# v6 functional: gunshot perception -> NPC flees; zebra route.
+			if selftest_timer < 0.5:
+				return
+			npcs[0].global_position = player.global_position + Vector3(2, 0, 0)
+			smart_ai.notify_gunshot(player.global_position)
+			_check("v6 gunshot makes npc flee", npcs[0].flee_timer > 0.0)
+			_check("v6 perception counted", smart_ai.perception_events > 0)
+			var route := smart_ai.zebra_route(Vector3(350, 0, 400), Vector3(450, 0, 400))
+			_check("v6 zebra route via crossing", route.size() == 2 and (route[0].distance_to(Vector3(250, 0, 400)) < 1.0 or route[0].distance_to(Vector3(550, 0, 400)) < 1.0))
+			# Traffic jam + accident reroute.
+			traffic_v2.trigger_jam()
+			_check("v6 jam triggered", traffic_v2.jam_active())
+			traffic_v2.trigger_accident()
+			_check("v6 accident active", traffic_v2.accident_active)
+			_check("v6 accident reroute counted", traffic_v2.reroute_count >= 1)
+			# Police: wanted 2 -> roadblock (built by PoliceAI next frames).
+			Game.wanted_stars = 2
+			Game.wanted = true
+			Game.indoors = false
+			player.global_position = Vector3(400, TerrainMath.height_at(400, 320) + 0.2, 320)
+			selftest_stage = 27
+			selftest_timer = 0.0
+		27:
+			if selftest_timer < 0.8:
+				return
+			_check("v6 police roadblock at wanted 2", police_ai.roadblock_on)
+			_check("v6 police state roadblock/chase", police_ai.state == "roadblock" or police_ai.state == "chase")
+			# Player hides indoors -> police search.
+			Game.indoors = true
+			selftest_stage = 28
+			selftest_timer = 0.0
+		28:
+			if selftest_timer < 0.8:
+				return
+			_check("v6 police search when hidden", police_ai.state == "search")
+			Game.wanted_stars = 0
+			Game.wanted = false
+			Game.indoors = false
+			# Taxi ride: put the taxi next to the player and enter it.
+			taxi_car.global_position = Vector3(10, TerrainMath.height_at(10, 5) + 0.2, 5)
+			taxi_car.ai_mode = false
+			player.global_position = Vector3(11, TerrainMath.height_at(11, 5) + 0.2, 5)
+			var money_before := Game.money
+			_try_enter_car()
+			_check("v6 taxi ride started", taxi_system.ride_active)
+			_check("v6 taxi fare positive", taxi_system.ride_fare > 0)
+			# Fast-forward the ride: teleport the taxi to its destination.
+			taxi_car.global_position = Vector3(taxi_system.ride_dest.x, TerrainMath.height_at(taxi_system.ride_dest.x, taxi_system.ride_dest.y) + 0.2, taxi_system.ride_dest.y)
+			selftest_stage = 29
+			selftest_timer = 0.0
+			# Stash money for the fare check via a member (reuse wanted_timer).
+			wanted_timer = float(money_before)
+		29:
+			if selftest_timer < 1.5:
+				return
+			_check("v6 taxi ride completed", taxi_system.rides_completed >= 1)
+			_check("v6 taxi fare deducted", Game.money == int(wanted_timer) - taxi_system.ride_fare)
+			_check("v6 player out of taxi", active_car == null)
+			# World event + smart HUD.
+			world_events.trigger_event("market_crowd")
+			_check("v6 market crowd event", world_events.current_event == "market_crowd")
+			_check("v6 event counted", world_events.event_count >= 1)
+			_check("v6 hud shows event", v6_hud.status_text().contains("market_crowd"))
+			_check("v6 hud weather still sunny", v6_hud.status_text().contains("Sunny"))
 			print("[SELFTEST] %s" % ("ALL PASS" if selftest_ok else "FAILURES PRESENT"))
 			get_tree().quit(0 if selftest_ok else 1)
 

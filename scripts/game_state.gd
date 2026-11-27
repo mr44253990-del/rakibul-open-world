@@ -35,6 +35,11 @@ var weather_storm: bool = false
 var weather_fog: bool = false # v5: Fog weather
 var wanted: bool = false
 var wanted_stars: int = 0 # 0..3
+# v6: perception events (set by main when the player fires / honks).
+var last_gunshot_pos: Vector3 = Vector3.ZERO
+var last_gunshot_tick: int = 0
+var last_horn_pos: Vector3 = Vector3.ZERO
+var last_horn_tick: int = 0
 var bank_balance: int = 500
 var has_gun: bool = false
 var ammo: int = 0

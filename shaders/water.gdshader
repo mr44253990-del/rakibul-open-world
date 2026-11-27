@@ -28,11 +28,16 @@ void fragment() {
 	vec3 view_dir = normalize(VIEW);
 	float fresnel = pow(1.0 - clamp(dot(view_dir, NORMAL), 0.0, 1.0), 3.0);
 	vec3 col = mix(deep_color.rgb, shallow_color.rgb, fresnel * 0.8 + 0.15);
+	// v6: foam — white crest where the wave field peaks (UV-based so
+	// it drifts with the waves), plus a stronger fresnel reflection.
+	float foam_noise = sin(UV.x * 90.0 + TIME * 1.2) * sin(UV.y * 90.0 - TIME * 0.9);
+	float foam = smoothstep(0.55, 0.95, foam_noise) * 0.35;
+	col = mix(col, vec3(0.95, 0.98, 1.0), foam);
 	// Sparkle from the wave normal (kept subtle so the lake never turns white).
 	float sparkle = pow(clamp(dot(reflect(-view_dir, NORMAL), vec3(0.3, 0.8, 0.4)), 0.0, 1.0), 24.0);
 	col += sparkle * vec3(0.9, 0.95, 1.0) * 0.25;
 	ALBEDO = col;
-	ROUGHNESS = 0.4;
-	SPECULAR = 0.45;
-	ALPHA = 0.9;
+	ROUGHNESS = 0.25;
+	SPECULAR = 0.6;
+	ALPHA = 0.92;
 }

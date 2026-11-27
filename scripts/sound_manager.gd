@@ -14,6 +14,7 @@ var _step_player: AudioStreamPlayer
 var _chime_player: AudioStreamPlayer
 var _fx_player: AudioStreamPlayer
 var _siren_player: AudioStreamPlayer
+var _rain_player: AudioStreamPlayer # v6 rain ambience
 var gunshot_stream: AudioStreamWAV
 var siren_stream: AudioStreamWAV
 var horn_stream: AudioStreamWAV
@@ -48,11 +49,68 @@ func _ready() -> void:
 	_siren_player.stream = siren_stream
 	_siren_player.volume_db = -14.0
 	add_child(_siren_player)
+	_rain_player = AudioStreamPlayer.new()
+	_rain_player.stream = wave_stream
+	_rain_player.volume_db = -22.0
+	add_child(_rain_player)
 
 
 func play_footstep() -> void:
 	_step_player.pitch_scale = randf_range(0.9, 1.15)
 	_step_player.play()
+
+
+## v6: footsteps sound different per surface.
+func play_footstep_surface(surface: String) -> void:
+	match surface:
+		"grass":
+			_step_player.pitch_scale = randf_range(0.6, 0.75)
+		"sand":
+			_step_player.pitch_scale = randf_range(0.45, 0.6)
+		"snow":
+			_step_player.pitch_scale = randf_range(1.25, 1.45)
+		_:
+			_step_player.pitch_scale = randf_range(0.9, 1.15)
+	_step_player.play()
+
+
+## v6: spatial (3D, distance-attenuated) one-shot sound at a position.
+func play_spatial(stream_name: String, pos: Vector3) -> void:
+	var stream: AudioStreamWAV = null
+	match stream_name:
+		"horn":
+			stream = horn_stream
+		"gunshot":
+			stream = gunshot_stream
+		"bird":
+			stream = bird_stream
+		"splash":
+			stream = splash_stream
+		_:
+			return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.position = pos
+	p.unit_size = 12.0
+	p.max_distance = 120.0
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+## v6: rain ambience loop (wave noise at low volume).
+func set_rain_ambient(on: bool) -> void:
+	if on and not _rain_player.playing:
+		_rain_player.play()
+	elif not on and _rain_player.playing:
+		_rain_player.stop()
+
+
+func play_wind() -> void:
+	_fx_player.stream = wave_stream
+	_fx_player.pitch_scale = 0.5
+	_fx_player.volume_db = -20.0
+	_fx_player.play()
 
 
 func play_chime() -> void:

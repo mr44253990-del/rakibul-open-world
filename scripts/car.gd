@@ -126,6 +126,13 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 	add_child(camera)
 
 
+func _red_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.85, 0.1, 0.1)
+	m.roughness = 0.5
+	return m
+
+
 func _build_code_body(body_color: Color, kind: String = "car") -> void:
 	# Code-built body/cabin/wheels (fallback when no GLB model).
 	# v3 kinds have distinct shapes: truck (cab + cargo box), bus
@@ -208,6 +215,156 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 			wall.material_override = body_mat
 			wall.position = Vector3(sx, 1.35, -1.6)
 			add_child(wall)
+	elif kind == "motorcycle":
+		# Narrow two-wheeler: slim body + seat + handlebar.
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(0.7, 0.55, 2.2)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 0.75, 0)
+		add_child(body)
+		var seat := MeshInstance3D.new()
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(0.5, 0.15, 0.7)
+		seat.mesh = sbox
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color(0.1, 0.1, 0.1)
+		seat.material_override = dark
+		seat.position = Vector3(0, 1.1, -0.4)
+		add_child(seat)
+		var bar := MeshInstance3D.new()
+		var bbox2 := BoxMesh.new()
+		bbox2.size = Vector3(0.9, 0.08, 0.08)
+		bar.mesh = bbox2
+		bar.material_override = dark
+		bar.position = Vector3(0, 1.15, 0.95)
+		add_child(bar)
+	elif kind == "bicycle":
+		# Thin frame: top tube + down tube + seat + handlebar.
+		var frame_mat := StandardMaterial3D.new()
+		frame_mat.albedo_color = body_color
+		frame_mat.metallic = 0.4
+		frame_mat.roughness = 0.4
+		for tube in [Vector3(0.08, 0.08, 1.7), Vector3(0.08, 1.1, 0.08)]:
+			var t := MeshInstance3D.new()
+			var tb := BoxMesh.new()
+			tb.size = tube
+			t.mesh = tb
+			t.material_override = frame_mat
+			t.position = Vector3(0, 0.75, 0)
+			add_child(t)
+		var seat := MeshInstance3D.new()
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(0.25, 0.08, 0.4)
+		seat.mesh = sbox
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color(0.1, 0.1, 0.1)
+		seat.material_override = dark
+		seat.position = Vector3(0, 1.05, -0.5)
+		add_child(seat)
+	elif kind == "ambulance":
+		# White van body + red stripe + red cross on the roof.
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(2.0, 1.8, 5.0)
+		body.mesh = bbox
+		var white := StandardMaterial3D.new()
+		white.albedo_color = Color(0.95, 0.95, 0.95)
+		white.metallic = 0.3
+		white.roughness = 0.4
+		body.material_override = white
+		body.position = Vector3(0, 1.2, 0)
+		add_child(body)
+		var stripe := MeshInstance3D.new()
+		var stbox := BoxMesh.new()
+		stbox.size = Vector3(2.04, 0.4, 5.0)
+		stripe.mesh = stbox
+		stripe.material_override = _red_mat()
+		stripe.position = Vector3(0, 1.0, 0)
+		add_child(stripe)
+		for cross in [Vector3(1.2, 0.06, 0.35), Vector3(0.35, 0.06, 1.2)]:
+			var c := MeshInstance3D.new()
+			var cb := BoxMesh.new()
+			cb.size = cross
+			c.mesh = cb
+			c.material_override = _red_mat()
+			c.position = Vector3(0, 2.14, 0)
+			add_child(c)
+	elif kind == "firetruck":
+		# Red long body + ladder on the roof + white stripe.
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(2.2, 1.9, 6.5)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 1.3, 0)
+		add_child(body)
+		var ladder := MeshInstance3D.new()
+		var lbox := BoxMesh.new()
+		lbox.size = Vector3(0.8, 0.25, 6.0)
+		ladder.mesh = lbox
+		var silver := StandardMaterial3D.new()
+		silver.albedo_color = Color(0.8, 0.8, 0.82)
+		silver.metallic = 0.7
+		silver.roughness = 0.3
+		ladder.material_override = silver
+		ladder.position = Vector3(0, 2.4, 0)
+		add_child(ladder)
+	elif kind == "van":
+		# Delivery van: tall box body + cab windshield.
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(2.0, 1.9, 5.2)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 1.25, 0)
+		add_child(body)
+		var shield := MeshInstance3D.new()
+		var shbox := BoxMesh.new()
+		shbox.size = Vector3(1.8, 0.8, 0.1)
+		shield.mesh = shbox
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.1, 0.14, 0.2)
+		glass.metallic = 0.8
+		glass.roughness = 0.15
+		shield.material_override = glass
+		shield.position = Vector3(0, 1.5, 2.62)
+		add_child(shield)
+	elif kind == "taxi":
+		# Yellow car body + TAXI roof sign.
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(1.9, 0.75, 4.2)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 0.75, 0)
+		add_child(body)
+		var cabin := MeshInstance3D.new()
+		var cbox := BoxMesh.new()
+		cbox.size = Vector3(1.7, 0.65, 2.1)
+		cabin.mesh = cbox
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.1, 0.14, 0.2)
+		glass.metallic = 0.8
+		glass.roughness = 0.15
+		cabin.material_override = glass
+		cabin.position = Vector3(0, 1.4, -0.25)
+		add_child(cabin)
+		var sign := MeshInstance3D.new()
+		var signbox := BoxMesh.new()
+		signbox.size = Vector3(0.9, 0.25, 0.4)
+		sign.mesh = signbox
+		sign.material_override = _red_mat()
+		sign.position = Vector3(0, 1.9, -0.25)
+		add_child(sign)
+		var sign_label := Label3D.new()
+		sign_label.text = "TAXI"
+		sign_label.font_size = 64
+		sign_label.pixel_size = 0.008
+		sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign_label.position = Vector3(0, 2.3, -0.25)
+		add_child(sign_label)
 	else:
 		var body := MeshInstance3D.new()
 		var bbox := BoxMesh.new()
@@ -236,8 +393,18 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 	hub_mat.albedo_color = Color(0.75, 0.75, 0.78)
 	hub_mat.metallic = 0.7
 	hub_mat.roughness = 0.3
-	for pos in [Vector3(-0.95, 0.42, body_len * 0.32), Vector3(0.95, 0.42, body_len * 0.32),
-			Vector3(-0.95, 0.42, -body_len * 0.32), Vector3(0.95, 0.42, -body_len * 0.32)]:
+	# v6: two-wheelers get one centre wheel front + back, not four.
+	var wheel_xs: Array[float] = []
+	if kind == "motorcycle" or kind == "bicycle":
+		wheel_xs.append(0.0)
+	else:
+		wheel_xs.append(-0.95)
+		wheel_xs.append(0.95)
+	var wheel_positions: Array[Vector3] = []
+	for wx in wheel_xs:
+		wheel_positions.append(Vector3(wx, 0.42, body_len * 0.32))
+		wheel_positions.append(Vector3(wx, 0.42, -body_len * 0.32))
+	for pos in wheel_positions:
 		var pivot := Node3D.new()
 		pivot.position = pos
 		add_child(pivot)

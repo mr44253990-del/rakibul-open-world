@@ -25,6 +25,12 @@ var bubble_timer: float = 0.0
 var health_bar: Sprite3D = null
 var umbrella: Node3D = null
 var _sidestep_timer: float = 0.0
+# v6: pause (talk), flee, nav-agent override.
+var pause_timer: float = 0.0
+var flee_timer: float = 0.0
+var flee_from: Vector3 = Vector3.ZERO
+var nav_override: Vector3 = Vector3.INF
+var nav_active: bool = false
 var _lines: Array[String] = ["Hello!", "Nice weather today!", "Rakibul City is beautiful!", "Watch out!", "Heading to the market!", "How are you?"]
 
 var model_root: Node3D = null
@@ -171,6 +177,26 @@ func set_waypoints(points: Array[Vector3]) -> void:
 		position.y = TerrainMath.height_at(position.x, position.z)
 
 
+## v6: set a route WITHOUT teleporting (unlike set_waypoints, which
+## snaps the NPC to the first point). Used by SmartAI routines/events.
+func set_route(points: Array[Vector3]) -> void:
+	if points.is_empty():
+		return
+	waypoints = points
+	wp_index = 0
+
+
+## v6: flee away from `from_pos` for `seconds`.
+func set_flee(from_pos: Vector3, seconds: float) -> void:
+	flee_from = from_pos
+	flee_timer = seconds
+
+
+## v6: pause in place (talking / shopping / waiting) for `seconds`.
+func set_pause(seconds: float) -> void:
+	pause_timer = seconds
+
+
 func _process(delta: float) -> void:
 	if bubble_timer > 0.0:
 		bubble_timer -= delta
@@ -190,6 +216,37 @@ func _process(delta: float) -> void:
 				model_root.rotation.x = 0.0
 			if health_bar:
 				health_bar.visible = false
+		return
+	# v6: flee from danger (runs before the provoked-chase branch).
+	if flee_timer > 0.0:
+		flee_timer -= delta
+		var away := global_position - flee_from
+		away.y = 0.0
+		if away.length() > 0.1:
+			position += away.normalized() * 3.2 * delta
+			position.y = TerrainMath.height_at(position.x, position.z)
+			rotation.y = lerp_angle(rotation.y, atan2(-away.normalized().x, -away.normalized().z), delta * 8.0)
+			_animate_walk(delta, true)
+		return
+	# v6: paused (talking / shopping / waiting at a routine stop).
+	if pause_timer > 0.0:
+		pause_timer -= delta
+		_idle_animate(delta)
+		return
+	# v6: NavigationAgent3D override — steer toward the agent's next
+	# path position instead of the raw waypoint.
+	if nav_active and nav_override != Vector3.INF:
+		var nto := nav_override - global_position
+		nto.y = 0.0
+		if nto.length() > 0.8:
+			var ndir := nto.normalized()
+			position += ndir * WALK_SPEED * delta
+			position.y = TerrainMath.height_at(position.x, position.z)
+			rotation.y = lerp_angle(rotation.y, atan2(-ndir.x, -ndir.z), delta * 6.0)
+			_animate_walk(delta, true)
+		else:
+			nav_active = false
+			_idle_animate(delta)
 		return
 	# Provoked: chase the player and punch (damage with cooldown).
 	if provoked and chase_target:

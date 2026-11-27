@@ -1,20 +1,62 @@
-# Rakibul Open World v5 — Godot 4 Game
+# Rakibul Open World v6 — Godot 4 Game
 
 **Engine:** Godot 4.3 stable (GL Compatibility renderer)
 **Type:** First-person open-world game — **4 km x 4 km map**, day/night,
 weather (Sunny/Cloudy/Rain/Heavy Rain/Fog/Thunderstorm/Storm), desert +
 snow biomes, **beach + sea**, ferris wheel, swimming, AI traffic +
-signals, car stealing, **wanted stars + police chase**, bank/ATM, gun
-shop, enterable interiors, glass skyline, satellite-style minimap,
-18 vehicles, **25 NPCs**, **62 wildlife animals (12 species)**, 6 missions.
+signals, car stealing, **wanted stars + police chase + roadblocks**,
+bank/ATM, gun shop, enterable interiors, glass skyline, satellite-style
+minimap, **24 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
+6 missions, **taxi rides, dynamic world events**.
 
 > **Honest note:** This is not a GTA 6-style AAA game — that is not
-> possible in one session. But v4 builds the reference image's design,
-> minimap, contextual buttons and road-clearance fix as real working
+> possible in one session. But v6 builds real working AI, road and set
 > systems, not just pictures. The GTA VI logo/name is never used
 > (trademark) — the city is **"Rakibul City"**, written on the neon
 > billboard. **No Linux export this time** (by request): the deliverable
 > is the Godot project + headless import/self-test + Xvfb screenshots.
+
+## What's new in v6 (2026-11-27)
+
+Full feature list: `FEATURE-LIST-V6.md` (88 items). Remaining: `REMAINING-V6.md`.
+
+- **Smart NPC AI:** real `NavigationRegion3D` + `NavigationAgent3D`
+  pathfinding in the city plaza, sidewalk/zebra-crossing routes, daily
+  routine (morning→shop, noon→park, night→home), NPC–NPC talk, flee
+  from gunshots / speeding cars, react to horns, distance-based AI LOD.
+- **Traffic AI v2:** lane following, yield at intersections, jam horn +
+  HUD jam warning, accident reroute, AI parking in marked bays.
+- **Police AI v2:** wanted-level chase (foot + car), roadblocks at
+  wanted ≥ 2, helicopter support at 3 stars, search when the player
+  hides, arrest with a fine, flashing red/blue lights + siren.
+- **Wildlife AI v2:** herds with shared targets, drinking at water,
+  bird flock with a shared centre, flee from cars as well as the player.
+- **Realistic roads:** zebra crossings, stop lines, turn arrows,
+  8 road signs (City Center / Airport / Beach / Stop / Speed 50…),
+  guardrails, highway overpass, parking lot + 8 bays, pothole decals,
+  gutters, sidewalks + curbs — 0 road-clearance violations.
+- **New sets (10, 30+ props):** construction site (crane, scaffold,
+  barriers, cement mixer), gas station, market, playground + fountain,
+  bus station, hospital helipad, police station, farm (tractor, hay),
+  beach (lifeguard tower, surfboards), mountain cable-car + viewpoint.
+- **New vehicles (6):** motorcycle, bicycle, ambulance, fire truck,
+  delivery van, **taxi** — enter the taxi and it autopilots you to a
+  destination for a distance-based fare.
+- **New tech:** behaviour state machines, GPU particles (accident
+  smoke), wind shader on grass, water shader v2 (foam + reflection),
+  spatial 3D audio, surface-based footsteps, rain ambience, object pooling.
+- **Dynamic world events:** road accidents, market crowds, park games,
+  umbrellas in rain — plus a smart HUD strip (weather, jam, wanted, event).
+- **NPCs:** +2 (construction worker Kamal, gas attendant Roni) = 27 total.
+- **Self-test: ALL PASS — 198 checks.** Tour: `screenshots/v6_0.png`–`v6_7.png`.
+
+> **Honest note (unchanged):** This is not a GTA 6-style AAA game —
+> that is not possible in one session with the GL Compatibility
+> renderer and low-poly assets. No GTA logo/name/assets are used.
+> **No Linux export** (by request). **No GitHub repo was created**
+> (`gh` is not logged in, no token exists) and **no APK was built**
+> (no Android SDK on this VM, no CI run) — the project is GitHub-ready
+> instead: see "GitHub & Android APK" below.
 
 ## What's new in v5 (2026-11-27)
 

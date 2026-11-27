@@ -396,7 +396,7 @@ func _build_top_left() -> void:
 	var status := PanelContainer.new()
 	status.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	status.position = Vector2(72, 10)
-	status.custom_minimum_size = Vector2(230, 96)
+	status.custom_minimum_size = Vector2(230, 122)
 	status.add_theme_stylebox_override("panel", UITheme.panel_style(12, 0.62))
 	ui_root.add_child(status)
 	var sv := VBoxContainer.new()
@@ -426,12 +426,10 @@ func _build_top_left() -> void:
 	health_bar.add_theme_stylebox_override("background", hb_bg)
 	health_bar.add_theme_stylebox_override("fill", hb_fill)
 	hrow.add_child(health_bar)
-	weather_label = Label.new()
-	weather_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	weather_label.position = Vector2(76, 112)
-	weather_label.size = Vector2(240, 28)
-	_apply_font(weather_label, 17)
-	_add_shadow(weather_label)
+	# v6 fix: the weather line used to sit at a fixed y=112, below the
+	# 96 px status panel, so it rendered clipped under the panel edge.
+	# It now lives inside the status VBox.
+	weather_label = _make_label(sv, "Weather: Sunny", 17)
 	weather_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
 	ui_root.add_child(weather_label)
 

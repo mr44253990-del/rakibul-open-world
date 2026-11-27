@@ -168,3 +168,42 @@ reuses existing in-project assets:
   Poly Pizza — https://poly.pizza (CC-BY 3.0, needs account/API for bulk).
   After downloading, place GLBs under `assets/poly-pizza/` (or
   `assets/kenney/`) with a `License.txt` and update this file.
+
+## 10. v6 additions (2026-11-27)
+
+No new files were downloaded in v6 (same download blocks as v5:
+Poly Pizza API needs a key, Kenney direct zip is 403, Mixamo not
+attempted per instructions). Everything new is code-built or reuses
+existing in-project assets:
+
+- **New vehicles** — code-built bodies in `scripts/car.gd`
+  (`_build_code_body` kinds: motorcycle, bicycle, ambulance,
+  firetruck, van, taxi). No vehicle GLB downloaded.
+- **New sets (10 sets, 30+ props)** — all code-built in
+  `scripts/v6_sets.gd`: construction (crane, scaffold, barriers,
+  cement mixer, piles), gas station (canopy, 3 pumps, shop),
+  market (3 stalls, fruit crates, umbrellas), park playground
+  (slide, 2 swings, fountain, benches), bus station (shelter,
+  timetable), hospital set (helipad, stretcher, cross sign),
+  police station (block, sign, flag, barriers), farm set
+  (tractor, hay bales, fences), beach set (lifeguard tower,
+  umbrellas, surfboards), mountain set (cable-car towers, cabin,
+  viewpoint). All placed road-clearance checked (0 violations).
+- **Realistic roads** — code-built in `scripts/road_system.gd`:
+  zebra crossings, stop lines, turn arrows, 8 road signs,
+  guardrails, highway overpass, parking lot + 8 bays, pothole
+  decals, gutters, sidewalks + curbs. Road PBR textures are the
+  existing Poly Haven asphalt/dirt/sand/snow (see §1); no new
+  texture was downloaded.
+- **AI systems** — code only: `scripts/smart_ai.gd`
+  (NavigationRegion3D + NavigationAgent3D, routines, talk, flee,
+  perception, LOD), `scripts/traffic_ai_v2.gd`,
+  `scripts/police_ai.gd`, `scripts/wildlife_ai.gd`,
+  `scripts/world_events.gd`, `scripts/taxi_system.gd`,
+  `scripts/v6_hud.gd`, `scripts/object_pool.gd`.
+- **Shaders** — `shaders/wind.gdshader` (new, grass sway, applied
+  to the grass MultiMesh); `shaders/water.gdshader` v2 (foam +
+  stronger fresnel reflection added).
+- **Sounds** — procedural only, in `scripts/sound_manager.gd`
+  (surface footsteps, spatial 3D one-shots, rain ambience).
+  No audio files.

@@ -26,6 +26,9 @@ const SPECIES: Array = [
 var animals: Array[Dictionary] = []
 var player: Node3D = null
 var rng := RandomNumberGenerator.new()
+# v6: shared bird-flock centre (set by WildlifeAI) + cars for flee checks.
+var flock_centre: Vector2 = Vector2(-550, -450)
+var cars: Array = []
 
 
 func build(p_player: Node3D) -> void:
@@ -188,6 +191,14 @@ func _process(delta: float) -> void:
 		if d < 12.0 and not bool(a["flies"]) and String(a["biome"]) != "lake":
 			state = "flee"
 			a["state"] = state
+		# v6: flee from cars too (not just the player).
+		if state != "flee" and not bool(a["flies"]) and String(a["biome"]) != "lake":
+			for car in cars:
+				var c := car as Node3D
+				if c != null and node.global_position.distance_to(c.global_position) < 10.0:
+					state = "flee"
+					a["state"] = state
+					break
 		if a["timer"] <= 0.0:
 			a["timer"] = rng.randf_range(2.0, 6.0)
 			if state == "graze":
@@ -196,6 +207,8 @@ func _process(delta: float) -> void:
 				state = "graze"
 			elif state == "sleep":
 				state = "walk"
+			elif state == "drink":
+				state = "graze"
 			a["state"] = state
 			# New wander target near home.
 			var h: Vector2 = a["home"]
@@ -218,12 +231,12 @@ func _process(delta: float) -> void:
 				# Leg-bob: no sliding — bob matches movement.
 				a["phase"] = float(a["phase"]) + delta * spd * 3.0
 				node.position.y = (TerrainMath.height_at(node.global_position.x, node.global_position.z) if not bool(a["flies"]) else node.global_position.y) + absf(sin(float(a["phase"]))) * 0.08
-		elif state == "sleep":
+		elif state == "sleep" or state == "drink":
 			node.position.y = TerrainMath.height_at(node.global_position.x, node.global_position.z) if not bool(a["flies"]) else node.global_position.y
 		if bool(a["flies"]):
-			# Birds circle their home at altitude, wings flap.
+			# v6: birds fly as a flock around the shared flock centre.
 			a["phase"] = float(a["phase"]) + delta * 0.8
-			var h2: Vector2 = a["home"]
+			var h2: Vector2 = flock_centre
 			node.global_position = Vector3(
 				h2.x + cos(float(a["phase"])) * 40.0,
 				45.0 + sin(float(a["phase"]) * 2.0) * 5.0,

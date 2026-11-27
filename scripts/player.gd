@@ -113,7 +113,17 @@ func _physics_process(delta: float) -> void:
 		if step_timer <= 0.0:
 			step_timer = 2.6
 			if sound:
-				sound.play_footstep()
+				# v6: footstep sound follows the surface underfoot.
+				var surface := "asphalt"
+				if TerrainMath.is_in_water(global_position.x, global_position.z):
+					surface = "sand"
+				elif TerrainMath.is_in_snow(global_position.x, global_position.z):
+					surface = "snow"
+				elif TerrainMath.is_in_desert(global_position.x, global_position.z):
+					surface = "sand"
+				elif not TerrainMath.is_in_city(global_position.x, global_position.z):
+					surface = "grass"
+				sound.play_footstep_surface(surface)
 	else:
 		head.position.y = lerpf(head.position.y, head_h, delta * 8.0)
 		camera.rotation.z = lerpf(camera.rotation.z, 0.0, delta * 8.0)

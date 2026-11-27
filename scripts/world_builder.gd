@@ -1029,8 +1029,18 @@ func _build_grass() -> void:
 	m.instance_count = count
 	mm.multimesh = m
 	add_child(mm)
-	var mat := _flat_material(Color(0.3, 0.6, 0.25), 0.95)
-	mm.material_override = mat
+	# v6: wind shader on the grass (falls back to the flat material if
+	# the shader fails to load).
+	var wind_shader := load("res://shaders/wind.gdshader") as Shader
+	if wind_shader:
+		var wind_mat := ShaderMaterial.new()
+		wind_mat.shader = wind_shader
+		wind_mat.set_shader_parameter("albedo", Color(0.3, 0.6, 0.25))
+		wind_mat.set_shader_parameter("wind_strength", 0.6)
+		mm.material_override = wind_mat
+	else:
+		var mat := _flat_material(Color(0.3, 0.6, 0.25), 0.95)
+		mm.material_override = mat
 	var placed := 0
 	var tries := 0
 	while placed < count and tries < count * 20:
