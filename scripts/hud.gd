@@ -26,7 +26,9 @@ var mission_label: Label
 var marker_label: Label
 var toast_label: Label
 var touch_controls: Control
+var touch_zones: TouchZones
 var joystick: FloatingJoystick
+var status_panel: PanelContainer
 var minimap: CircularMinimap
 var full_map: FullMap
 var death_panel: PanelContainer
@@ -83,7 +85,7 @@ class FloatingJoystick:
 	var knob_radius: float = 34.0
 
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
 		var centre := base_pos if dragging else Vector2(150, size.y - 170)
@@ -108,43 +110,36 @@ class FloatingJoystick:
 		Game.joy_vector = value
 		queue_redraw()
 
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventScreenTouch:
-			if event.pressed and not dragging:
-				dragging = true
-				drag_id = event.index
-				base_pos = event.position
-				_update_from_pos(event.position)
-			elif event.index == drag_id:
-				dragging = false
-				drag_id = -1
-				value = Vector2.ZERO
-				Game.joy_vector = Vector2.ZERO
-				queue_redraw()
-		elif event is InputEventScreenDrag:
-			if dragging and event.index == drag_id:
-				_update_from_pos(event.position)
-		elif event is InputEventMouseButton:
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				if event.pressed and not dragging:
-					dragging = true
-					base_pos = event.position
-					_update_from_pos(event.position)
-				elif not event.pressed and dragging:
-					dragging = false
-					value = Vector2.ZERO
-					Game.joy_vector = Vector2.ZERO
-					queue_redraw()
-		elif event is InputEventMouseMotion and dragging:
-			_update_from_pos(event.position)
+	## v8: input is routed by TouchZones (split-screen zones); the
+	## joystick no longer consumes gui input itself, so it must not
+	## block the camera-drag area or the minimap underneath it.
+	func touch_begin(pos: Vector2, index: int) -> bool:
+		if dragging:
+			return false
+		dragging = true
+		drag_id = index
+		base_pos = pos
+		_update_from_pos(pos)
+		return true
 
+	func touch_drag(pos: Vector2, index: int) -> void:
+		if dragging and index == drag_id:
+			_update_from_pos(pos)
 
-class LookArea:
-	extends Control
-	## Transparent area: dragging on it (touch) looks around.
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventScreenDrag:
-			Game.look_delta += event.relative * 0.0045 * Settings.mouse_sensitivity
+	func touch_end(index: int) -> void:
+		if dragging and index == drag_id:
+			dragging = false
+			drag_id = -1
+			value = Vector2.ZERO
+			Game.joy_vector = Vector2.ZERO
+			queue_redraw()
+
+	func reset() -> void:
+		dragging = false
+		drag_id = -1
+		value = Vector2.ZERO
+		Game.joy_vector = Vector2.ZERO
+		queue_redraw()
 
 
 class FullMap:
@@ -248,10 +243,6 @@ func _ready() -> void:
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ui_root)
 	_apply_ui_scale()
-	var look := LookArea.new()
-	look.set_anchors_preset(Control.PRESET_FULL_RECT)
-	look.mouse_filter = Control.MOUSE_FILTER_STOP
-	ui_root.add_child(look)
 	_build_top_left()
 	_build_mission_banner()
 	_build_minimap()
@@ -394,6 +385,7 @@ func _build_top_left() -> void:
 	av_label.add_theme_color_override("font_color", Color(1, 1, 1))
 	avatar.add_child(av_label)
 	var status := PanelContainer.new()
+	status_panel = status
 	status.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	status.position = Vector2(72, 10)
 	status.custom_minimum_size = Vector2(230, 122)
@@ -510,9 +502,11 @@ func _build_minimap() -> void:
 	zoom_out.name = "MinimapZoomOut"
 	zoom_in.name = "MinimapZoomIn"
 	_layout_minimap_buttons(zoom_out, zoom_in)
-	# Tap the minimap to open the full map.
+	# Tap the minimap to open the full map (mouse + touch).
 	minimap.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			full_map.show_map()
+		elif event is InputEventScreenTouch and event.pressed:
 			full_map.show_map())
 	# ONE Quick Menu button under the minimap.
 	quick_menu_button = Button.new()
@@ -668,9 +662,16 @@ func _build_touch_controls() -> void:
 	touch_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
 	touch_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(touch_controls)
+	# v8: split-screen touch router (first child = below the joystick
+	# and all buttons, so button touches never reach it).
+	touch_zones = TouchZones.new()
+	touch_zones.name = "TouchZones"
+	touch_zones.hud = self
+	touch_controls.add_child(touch_zones)
 	joystick = FloatingJoystick.new()
 	joystick.set_anchors_preset(Control.PRESET_FULL_RECT)
 	touch_controls.add_child(joystick)
+	touch_zones.joystick = joystick
 	onfoot_controls = Control.new()
 	onfoot_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
 	onfoot_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1116,6 +1117,14 @@ func bind(p: Player, car_list: Array, npc_list: Array, mm: MissionManager) -> vo
 	cars = car_list
 	npcs = npc_list
 	missions = mm
+
+
+## v8: the car currently being driven (if any), for TouchZones.
+func active_car() -> Car:
+	for c in cars:
+		if c is Car and (c as Car).driving:
+			return c
+	return null
 
 
 func set_context(kind: String, label: String) -> void:

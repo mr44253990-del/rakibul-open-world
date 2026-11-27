@@ -19,7 +19,7 @@ Game="*res://scripts/game_state.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/size/resizable=true
-window/handheld/orientation=1
+window/handheld/orientation=0
 
 [input_devices]
 
