@@ -14,6 +14,11 @@ name: Android APK (Godot 4.3)
 #   with keytool; editor_settings-4.3.tres is written with the SDK paths.
 # - Then `godot --headless --export-debug "Android"` builds a debug APK
 #   (signed with the generated debug keystore, no release keystore needed).
+# - project.godot MUST have
+#   rendering/textures/vram_compression/import_etc2_astc=true:
+#   without it, Godot 4.3's Android export fails with an EMPTY
+#   "configuration errors" list (has_valid_project_configuration sets
+#   valid=false with no message when ETC2/ASTC import is off).
 #
 # SIGNED RELEASE APK (optional, manual):
 # - Add repository secrets ANDROID_KEYSTORE_BASE64,
