@@ -1,0 +1,314 @@
+[
+ {
+  "id": "fdaqERLQCc",
+  "name": "House",
+  "creator": "Pixel",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/fdaqERLQCc",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/House.glb",
+  "bbox": {
+   "min": [
+    -0.05,
+    -0.04,
+    -0.04
+   ],
+   "max": [
+    0.05,
+    0.05,
+    0.04
+   ],
+   "size": [
+    0.1,
+    0.1,
+    0.08
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "A6UkPq33aZ",
+  "name": "Barn",
+  "creator": "CreativeTrio",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/A6UkPq33aZ",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Barn.glb",
+  "bbox": {
+   "min": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "max": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.0,
+    0.0,
+    0.01
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "vZ1CLbWmSx",
+  "name": "House",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/vZ1CLbWmSx",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/House.glb",
+  "bbox": {
+   "min": [
+    -0.05,
+    -0.04,
+    -0.04
+   ],
+   "max": [
+    0.05,
+    0.05,
+    0.04
+   ],
+   "size": [
+    0.1,
+    0.1,
+    0.08
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "gEjAC1UvVU",
+  "name": "Houses",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/gEjAC1UvVU",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Houses.glb",
+  "bbox": {
+   "min": [
+    -0.01,
+    -0.01,
+    -0.0
+   ],
+   "max": [
+    0.01,
+    0.01,
+    0.01
+   ],
+   "size": [
+    0.02,
+    0.02,
+    0.01
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "fOFK2hYBrbA",
+  "name": "Chalet",
+  "creator": "Poly by Google",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/fOFK2hYBrbA",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Chalet.glb",
+  "bbox": {
+   "min": [
+    -366.91,
+    -7.93,
+    -545.31
+   ],
+   "max": [
+    368.5,
+    478.71,
+    343.96
+   ],
+   "size": [
+    735.41,
+    486.65,
+    889.26
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "hmXhiLDf8D",
+  "name": "Two story house",
+  "creator": "Kenney",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/hmXhiLDf8D",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Two_story_house.glb",
+  "bbox": {
+   "min": [
+    -0.07,
+    0.0,
+    -0.07
+   ],
+   "max": [
+    0.07,
+    0.11,
+    0.07
+   ],
+   "size": [
+    0.13,
+    0.11,
+    0.14
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "dcPho4SUA3",
+  "name": "Fantasy House",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/dcPho4SUA3",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Fantasy_House.glb",
+  "bbox": {
+   "min": [
+    -0.01,
+    -0.01,
+    -0.0
+   ],
+   "max": [
+    0.01,
+    0.02,
+    0.03
+   ],
+   "size": [
+    0.02,
+    0.03,
+    0.03
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "dTSrDa0oz0a",
+  "name": "Cabin",
+  "creator": "Poly by Google",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/dTSrDa0oz0a",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Cabin.glb",
+  "bbox": {
+   "min": [
+    -389.73,
+    -385,
+    -594.88
+   ],
+   "max": [
+    384.73,
+    382.57,
+    594.48
+   ],
+   "size": [
+    774.45,
+    767.57,
+    1189.35
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "xa9HeFAahI",
+  "name": "House",
+  "creator": "burunduk",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/xa9HeFAahI",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/House.glb",
+  "bbox": {
+   "min": [
+    -0.05,
+    -0.04,
+    -0.04
+   ],
+   "max": [
+    0.05,
+    0.05,
+    0.04
+   ],
+   "size": [
+    0.1,
+    0.1,
+    0.08
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "Sl3ZTrWRwn",
+  "name": "Large Town House",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/Sl3ZTrWRwn",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Large_Town_House.glb",
+  "bbox": {
+   "min": [
+    -0.03,
+    -0.02,
+    -0.0
+   ],
+   "max": [
+    0.03,
+    0.02,
+    0.06
+   ],
+   "size": [
+    0.06,
+    0.04,
+    0.06
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "wxi3kAu5ey",
+  "name": "Hut",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/wxi3kAu5ey",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/Hut.glb",
+  "bbox": {
+   "min": [
+    -0.0,
+    -0.01,
+    -0.0
+   ],
+   "max": [
+    0.01,
+    0.01,
+    0.01
+   ],
+   "size": [
+    0.01,
+    0.01,
+    0.01
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "67Oj3JVwnFK",
+  "name": "house with no glass",
+  "creator": "VR XRTIST",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/67Oj3JVwnFK",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/houses/house_with_no_glass.glb",
+  "bbox": {
+   "min": [
+    -4.05,
+    -4.89,
+    -4.69
+   ],
+   "max": [
+    4.33,
+    3.34,
+    4.03
+   ],
+   "size": [
+    8.38,
+    8.23,
+    8.72
+   ],
+   "animations": []
+  }
+ }
+]

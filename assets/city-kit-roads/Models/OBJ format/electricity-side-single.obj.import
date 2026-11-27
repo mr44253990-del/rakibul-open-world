@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cj46i7vbkqqw3"
+path="res://.godot/imported/electricity-side-single.obj-493c13b31c56cc3c808b23cc6dbdc8ca.mesh"
+
+[deps]
+
+files=["res://.godot/imported/electricity-side-single.obj-493c13b31c56cc3c808b23cc6dbdc8ca.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/electricity-side-single.obj"
+dest_files=["res://.godot/imported/electricity-side-single.obj-493c13b31c56cc3c808b23cc6dbdc8ca.mesh", "res://.godot/imported/electricity-side-single.obj-493c13b31c56cc3c808b23cc6dbdc8ca.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

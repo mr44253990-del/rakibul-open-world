@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c72xgmude3r6b"
+path="res://.godot/imported/road-slant-flat-curve.obj-ca8a602d1b8b94c732ca5cdea12af979.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-slant-flat-curve.obj-ca8a602d1b8b94c732ca5cdea12af979.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-slant-flat-curve.obj"
+dest_files=["res://.godot/imported/road-slant-flat-curve.obj-ca8a602d1b8b94c732ca5cdea12af979.mesh", "res://.godot/imported/road-slant-flat-curve.obj-ca8a602d1b8b94c732ca5cdea12af979.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

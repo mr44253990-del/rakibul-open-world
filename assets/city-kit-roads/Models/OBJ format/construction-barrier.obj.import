@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dhkukj50gsmew"
+path="res://.godot/imported/construction-barrier.obj-1dbe4321d4bd4373d98c02b64240a014.mesh"
+
+[deps]
+
+files=["res://.godot/imported/construction-barrier.obj-1dbe4321d4bd4373d98c02b64240a014.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/construction-barrier.obj"
+dest_files=["res://.godot/imported/construction-barrier.obj-1dbe4321d4bd4373d98c02b64240a014.mesh", "res://.godot/imported/construction-barrier.obj-1dbe4321d4bd4373d98c02b64240a014.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

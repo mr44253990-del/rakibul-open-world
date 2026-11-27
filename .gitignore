@@ -1,0 +1,19 @@
+# Godot
+.godot/
+exports/
+*.pck
+*.x86_64
+*.apk
+*.aab
+# Backups (local only, huge)
+*-backup*/
+godot-open-world-backup*/
+# Godot import cache already covered by .godot/; keep editor junk out
+*.import.bak
+# OS
+.DS_Store
+Thumbs.db
+# Secrets / keystores (never commit)
+*.keystore
+*.jks
+keystore.properties

@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://vmqmbbpv4iix"
+path="res://.godot/imported/road-curve-intersection.obj-564705d40230d81b8f20b8660b614b78.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-curve-intersection.obj-564705d40230d81b8f20b8660b614b78.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-curve-intersection.obj"
+dest_files=["res://.godot/imported/road-curve-intersection.obj-564705d40230d81b8f20b8660b614b78.mesh", "res://.godot/imported/road-curve-intersection.obj-564705d40230d81b8f20b8660b614b78.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

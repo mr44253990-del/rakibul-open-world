@@ -1,0 +1,317 @@
+# Rakibul Open World v5 — Godot 4 Game
+
+**Engine:** Godot 4.3 stable (GL Compatibility renderer)
+**Type:** First-person open-world game — **4 km x 4 km map**, day/night,
+weather (Sunny/Cloudy/Rain/Heavy Rain/Fog/Thunderstorm/Storm), desert +
+snow biomes, **beach + sea**, ferris wheel, swimming, AI traffic +
+signals, car stealing, **wanted stars + police chase**, bank/ATM, gun
+shop, enterable interiors, glass skyline, satellite-style minimap,
+18 vehicles, **25 NPCs**, **62 wildlife animals (12 species)**, 6 missions.
+
+> **Honest note:** This is not a GTA 6-style AAA game — that is not
+> possible in one session. But v4 builds the reference image's design,
+> minimap, contextual buttons and road-clearance fix as real working
+> systems, not just pictures. The GTA VI logo/name is never used
+> (trademark) — the city is **"Rakibul City"**, written on the neon
+> billboard. **No Linux export this time** (by request): the deliverable
+> is the Godot project + headless import/self-test + Xvfb screenshots.
+
+## What's new in v5 (2026-11-27)
+
+Full analysis: `IMAGE-ANALYSIS-V5.md`. Audit: `AUDIT-V5.md`.
+Feature list: `FEATURE-LIST-V5.md`. Remaining: `REMAINING-V5.md`.
+
+- **Map expansion (inside the same 4 km map):** South Town, suburb,
+  industrial zone, farmland (fields/crops/barn/farmhouse), hidden
+  valley, third peak, river + waterfall, snow caps, rocky cliffs.
+- **Nature:** 900 tall grass, 300 ferns, 120 mushrooms, 260 rocks,
+  dead/fall trees, stumps — all road-clearance checked (0 violations).
+- **Wildlife:** 62 animals, 12 species (deer, rabbit, dog, cat, cow,
+  goat, sheep, chicken, bird, fish, boar, fox) with graze/walk/sleep/
+  flee behaviour; birds fly, fish swim in the lake.
+- **Roads:** roundabout, highway direction signs, bank parking lot,
+  highway spurs; diagonal roads now render in their true direction
+  (v4 bug fix).
+- **Bank upgrade:** glass canopy, security cameras, vault room, glass
+  partition, teller counter, waiting chairs, computer screen, guard NPC.
+- **Graphics:** Low/Medium/High/**Ultra** presets + resolution scale,
+  shadow quality, view distance (1000–3500 m), grass density,
+  reflection, AO, VSync, FPS limit, device-recommended preset.
+- **World streaming:** 64 chunks (500 m), distance load/unload,
+  configurable radius (400–1000 m by preset).
+- **Weather:** Heavy Rain, Fog, Thunderstorm added; rain puddles +
+  wet roads.
+- **Animation:** `AnimationStateMachine` (27 states, blended
+  transitions, anti-slide speed bands) driving the player.
+- **NPCs:** +3 (farmer, forest explorer, bank guard) = 25 total.
+- **Self-test: ALL PASS — 141 checks.** Tour: `screenshots/v5_0.png`–`v5_7.png`.
+
+> **Honest note (unchanged):** This is not a GTA 6-style AAA game —
+> that is not possible in one session with the GL Compatibility
+> renderer and low-poly assets. No GTA logo/name/assets are used.
+> **No Linux export** (by request). **No GitHub repo was created**
+> (`gh` is not logged in, no token exists) and **no APK was built**
+> (no Android SDK on this VM, no CI run) — the project is GitHub-ready
+> instead: see "GitHub & Android APK" below.
+
+## GitHub & Android APK
+
+The project is ready to push; the repo itself was NOT created in this
+session because `gh auth login` is interactive and no credential was
+available (do not treat the workflow file as a built APK).
+
+1. Create a public repo on GitHub named `rakibul-open-world`
+   (or `rakibul-open-world-v5` if taken), then:
+   `git remote add origin https://github.com/<you>/rakibul-open-world.git`
+   `git push -u origin main`
+2. The workflow `.github/workflows/android-apk.yml` builds an Android
+   APK on every push to `main` (Godot 4.3, barichello/godot-ci).
+   A **debug APK** needs no secrets. For a signed release APK add
+   repository secrets: `ANDROID_KEYSTORE_BASE64`,
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+   `ANDROID_KEY_PASSWORD` (create the keystore once with `keytool`).
+3. Android export preset is in `export_presets.cfg` ("Android",
+   arm64 only, ETC2/ASTC compression, `screenshots/*` excluded).
+4. Keeping the APK small: arm64 only, texture compression on,
+   debug symbols stripped, no x86/32-bit builds, unused FBX/OBJ
+   formats in `assets/city-kit-roads/Models/` can be deleted
+   (GLB is what the game loads).
+
+## What's new in v4
+
+- **4 km x 4 km map** (was 2 km): new outer ring road, beach promenade
+  road, winding mountain road, bridge road, park/jungle access roads.
+- **Road-clearance fix (the big bug fix):** placement now uses one
+  segment-based road-distance function. Every tree/building/prop must
+  pass `TerrainMath.is_clear_of_road()` (≥ 9 m from any road centreline),
+  and the self-test asserts **0 trees/buildings on any road**.
+- **4-lane city avenues:** double yellow centre lines + white lane
+  dashes, like the reference image.
+- **Beach + sea:** east edge of the map — sand beach, animated wave
+  shader with foam, palm trees, colourful umbrellas, benches, NPCs
+  sunbathing and walking on the promenade.
+- **Ferris wheel:** big rotating wheel with 8 coloured cabins (they stay
+  upright), rim lights that glow at night, "RAKIBUL CITY WHEEL" sign.
+- **Swimming:** walk into the lake or sea and the player swims (slower,
+  paddle with SPACE, HUD swim hint); walk back to shore to walk again.
+- **Bridge over the lake:** deck + pillars + railings + yellow lines,
+  walkable (collision), with a "LAKE BRIDGE" sign.
+- **Satellite-style minimap (rebuilt):** mottled satellite ground, parks,
+  building blocks, beach/sea blue, desert/snow zones, roads with dark
+  outlines, N compass, magenta player arrow, yellow mission diamond,
+  **- / + zoom buttons**, neon purple border. No more dark schematic map.
+- **English HUD, liquid glass:** every panel/button uses one shared
+  translucent "liquid glass" style (rounded corners, light border, soft
+  shadow). All text is English. Top-left avatar circle + time/sun + $ +
+  Health bar; top-centre mission banner + distance; right-side
+  Pause/Map/Touch/Settings/Camera/Phone; bottom-centre
+  Inventory/Map/Phone/Menu; bottom-right speedometer + **FPS display**
+  (toggle in Settings); gun/ammo label when armed; wanted stars.
+- **Contextual action button:** only appears when useful, with the right
+  label — Drive (E) near a car, ATM (E) near an ATM, Shop (E), Bank (E),
+  Buy Gun $300 (E), Enter House (E), Exit (F) inside, Swim hint in water.
+  Unneeded buttons stay hidden.
+- **Animated loading screen:** "RAKIBUL OPEN WORLD" + progress bar +
+  rotating gameplay tips, then the home screen.
+- **Home screen (English):** Play / Continue / Settings / Quit, cinematic
+  panning camera behind it. Settings: Graphics Quality, Sound, Mouse
+  Sensitivity, Day Speed, **Show FPS** — saved in ConfigFile.
+- **Bank + ATM:** bank building + 3 ATMs (bank, city, beach). Press E at
+  an ATM for the ATM menu — withdraw $100/$500 (bank balance falls, cash
+  rises).
+- **Gun shop:** buy a gun for $300 (60 ammo, ammo HUD), left-click to
+  shoot — gunshot sound, NPC takes damage and reacts, wanted stars rise.
+- **Wanted stars 1→3:** crimes (stealing, shooting, hitting NPCs) raise
+  stars. Police chase cars pursue you, siren sounds, at 3 stars the
+  helicopter patrols low and fast. Stars decay over time — faster while
+  hidden inside a building.
+- **Enterable interiors (5):** Galaxy Mart, RAKIB shop, Bank, Gun Shop and
+  a city house — press E at the door, walk into a furnished interior
+  (floor, furniture, light, shopkeeper NPC), press F at the exit door to
+  leave. Hiding inside decays wanted faster.
+- **More life:** 10 AI traffic cars (city/beach/mountain/highway routes),
+  park NPCs playing, beach NPCs, 2 police patrol cars.
+- **More sounds (procedural, no audio files):** engine, horn, gunshot,
+  police siren, waves, splash, birdsong, footsteps, mission chime.
+
+## What's new in v4-UI (complete mobile UI redesign, 2026-11-27)
+
+Full audit + plan: `AUDIT-V4-UI.md`. Full report + test results:
+`IMPLEMENTATION-REPORT-V4.md`. Screenshots: `screenshots/v4ui_*.png` (9 shots).
+
+- **Clean dark-glass HUD:** avatar + money + health top-left, compact
+  collapsible mission pill top-centre, circular minimap + ONE Menu button
+  top-right, joystick bottom-left, ONE context button bottom-centre,
+  Jump/Sprint/Crouch bottom-right. No permanent Pause/Map/Phone/Settings/
+  Camera/Touch buttons, no bottom bar. FPS is a debug setting (off by default).
+- **Real circular satellite minimap:** a `SubViewport` + top-down orthographic
+  camera renders the actual 3D world (256 px, 10 Hz) through a circular mask,
+  with player arrow, mission beacon, dashed GPS route and POI markers
+  (ATM/Bank/Shop/Gun shop/Hospital/Garage). Zoom −/+, tap for the full map.
+- **Drawn icons everywhere** (no emoji, no text-only buttons): jump, sprint,
+  crouch, punch, fire/aim/reload, steering, gas, brake, horn, camera.
+- **Driving UI:** steering ◀ ▶, GAS, BRAKE, REV, handbrake, horn, camera,
+  exit — replacing the on-foot controls while driving; speed + gear + fuel +
+  condition. Camera modes: first-person / over-shoulder / high-angle on foot,
+  chase / driver / top-down in a car.
+- **Real 3D weapon system:** Pistol, SMG, Assault Rifle, Shotgun, Sniper Rifle
+  (code-built models held in hand) — aim, fire (raycast + tracer + muzzle
+  flash + recoil), reload, per-weapon ammo, auto-fire. Buy from the gun shop
+  or the phone shop; FIRE/AIM/RELOAD appear only when armed.
+- **ATM + bank:** withdraw AND deposit + transaction history; the bank has a
+  real teller panel; new hospital building (heal $50) with a minimap marker.
+- **Quick Menu** (one button): Resume, Pause, Full Map, Phone, Inventory,
+  Settings, Camera, Missions, Save Game, Close.
+- **Phone** (Shop/Bank/Map/Missions/Info tabs, all real game data) and a
+  **weapon inventory grid** (Buy/Equip/Unequip + ammo).
+- **More vegetation:** flowers, bushes and roadside grass (MultiMesh), all
+  placed clear of roads and buildings.
+- **UI scale setting** (0.8–1.3) in Settings; responsive minimap sizing.
+- **Tests:** `godot --headless --import` — 0 errors;
+  `-- --selftest` — **ALL PASS (110 checks)**;
+  `-- --uitour` under Xvfb captures the 9 `v4ui_*` screenshots.
+
+## Running
+
+### In the Godot editor
+```bash
+~/workspace/tools/godot/Godot_v4.3-stable_linux.x86_64 --path ~/workspace/godot-open-world
+# Press F5 / ▶ in the editor
+```
+
+### Headless import check (0 errors expected)
+```bash
+~/workspace/tools/godot/Godot_v4.3-stable_linux.x86_64 --headless --import --path ~/workspace/godot-open-world
+```
+
+### Headless self-test (missions + traffic + steal + weather + apple + punch + roof + marker + ATM + gun + swim + ferris + interiors + context)
+```bash
+~/workspace/tools/godot/Godot_v4.3-stable_linux.x86_64 --headless --path ~/workspace/godot-open-world -- --selftest
+```
+
+### Screenshot tour (Xvfb, software rendering — slow, ~1 FPS on this VM)
+```bash
+Xvfb :99 -screen 0 1280x720x24 &
+DISPLAY=:99 ~/workspace/tools/godot/Godot_v4.3-stable_linux.x86_64 --resolution 960x540 --path ~/workspace/godot-open-world -- --tour
+# Screenshots land in: godot-open-world/screenshots/v4_*.png
+```
+
+### UI screenshot tour (v4-UI: HUD, circular minimap, on-foot, driving, weapon, ATM, bank, quick menu, phone)
+```bash
+Xvfb :99 -screen 0 1280x720x24 &
+DISPLAY=:99 ~/workspace/tools/godot/Godot_v4.3-stable_linux.x86_64 --resolution 1280x720 --path ~/workspace/godot-open-world -- --uitour
+# Screenshots land in: godot-open-world/screenshots/v4ui_*.png
+```
+
+## Controls
+
+| Action | PC | Mobile |
+|---|---|---|
+| Walk | W A S D / arrows | Floating joystick (neon blue, bottom-left) |
+| Look | Mouse | Drag on the right side |
+| Sprint | Shift / push joystick fully | SPRINT button (hold) |
+| Jump | Space | Big purple JUMP button |
+| Punch | Q / left click | PUNCH button |
+| Shoot (with gun) | Left click | Big red FIRE button (hold for auto weapons) |
+| Aim | Right mouse (hold) | AIM button (hold) |
+| Reload | R (via weapon system) | RELOAD button |
+| Drive (touch) | W/S + A/D | GAS / BRAKE / REV + ◀ ▶ steering, PARK, HORN |
+| Camera mode | — | CAM button / Quick Menu → Camera |
+| Quick Menu | Esc (pause) | ☰ Menu button under the minimap |
+| Crouch | C | CROUCH button |
+| Enter/exit car (incl. stealing) | E / Drive button | Drive button (appears near a car) |
+| Interact (mission/apple/roof/door/ATM/shop) | F / contextual button | Contextual button |
+| Full map | M | Map button |
+| Pause / menu | Esc | Pause button |
+| Release/capture mouse | Esc / click | — |
+
+## Missions (6, GTA-style, English)
+
+1. Drive to the checkpoint (+$500)
+2. Deliver the package to Rahim (+$750)
+3. Go to the lake at night (+$1000)
+4. Find the package in the jungle (+$1200)
+5. Deliver goods to the fair shop (+$1500)
+6. Climb the mountain peak at night (+$2000)
+
+Total: $6950.
+
+## Project structure (v4 new/changed)
+
+```
+godot-open-world/
+├── IMAGE-ANALYSIS-V4.md   # Reference-image analysis (what v3 got wrong + v4 changes)
+├── FEATURE-LIST-V4.md     # v4 feature list (Done / Partial / Not possible)
+├── REMAINING-V4.md        # Screenshot review — what is still not perfect
+├── README.md              # This file (English)
+├── scripts/
+│   ├── main.gd            # v4: 18 cars, 22 NPCs, context/ATM/gun/wanted/interiors/swim, tour v4
+│   ├── terrain_math.gd    # v4: 4km map, segment-based road distance + clearance, beach/sea
+│   ├── world_builder.gd   # v4: beach, ferris wheel, park, bridge, shops/interiors, grass, cylinders
+│   ├── hud.gd             # v4: English liquid-glass HUD, context button, ATM/inventory panels, FPS
+│   ├── minimap.gd         # v4: satellite-style map
+│   ├── menu.gd            # v4: loading screen, English home, FPS setting
+│   ├── game_state.gd      # v4: wanted stars, bank, gun/ammo, swimming, indoors
+│   ├── weather.gd         # v4: English weather names
+│   ├── sound_manager.gd   # v4: gunshot, siren, horn, splash, waves, birds
+│   ├── player.gd          # v4: swimming
+│   ├── npc.gd             # v4: play/sunbathe activities, English lines
+│   └── ... (rest as in v3)
+└── screenshots/v4_*.png   # v4 tour screenshots (9 views)
+```
+
+## Test results (2026-11-27, v4)
+
+- **Godot version:** 4.3.stable.official.77dcf97d8
+- **Import:** `godot --headless --import` — **0 errors**.
+- **Gameplay self-test (headless, `-- --selftest`):** **ALL PASS (110 checks)**
+  (was 64 in v4) — everything v4 checked plus the v4-UI systems: circular
+  minimap (SubViewport + orthographic camera), quick menu, phone, bank,
+  inventory, 5-weapon system (buy/equip/fire/reload), ATM deposit + history,
+  hospital heal, camera modes (on-foot + car), driving-cluster show/hide,
+  minimap POIs + world↔map round-trip. Full list:
+  `IMPLEMENTATION-REPORT-V4.md`.
+  — 22 NPCs, 18 cars, 10 AI cars, 4 traffic lights, bus, 6 apple trees,
+  6 missions (total $6950), weather Sunny→Rain→Storm, rain particles,
+  apple fall + pickup (+15 Health), car steal (Wanted + driver ejected),
+  punch damage + provoke, roof access, marker, full map, save/load,
+  **map 4 km, road violations 0, ferris wheel, 5 interiors,
+  9 interactables, loading panel, context button, FPS label, ATM panel,
+  ATM withdraw, gun purchase, shooting (ammo + wanted + NPC damage),
+  swimming in the sea, ferris wheel rotation, interior enter/exit,
+  contextual Drive button show/hide, minimap zoom**.
+- **Screenshot tour (Xvfb + llvmpipe):** 9 views — loading screen, city
+  HUD + satellite minimap, beach + sea, ferris wheel, lake bridge, snow,
+  desert, ATM/bank/gun-shop row, glass towers at sunset.
+- **Known headless noise:** the dummy renderer prints
+  `mesh_get_surface_count` errors (rain particles in the dummy renderer,
+  also present in v2/v3 — not a gameplay error), and ALSA errors (no
+  sound hardware on this VM). On real hardware with a GPU the game runs
+  far faster than the ~1 FPS seen under llvmpipe software rendering.
+
+## What is still code-generated / remaining (honest)
+
+- Phone and inventory are now real UIs (v4-UI): phone tabs for the weapon
+  shop, banking, map, missions and info; inventory grid with Buy/Equip/
+  Unequip and ammo counts. ATM now supports deposits + history, and the bank
+  has a real teller panel.
+- Bus stops and waits, NPCs wait — nobody boards the bus yet.
+- Helicopter is ambient + wanted-3 patrol, not flyable.
+- Roof access is still a teleport (stairs are visual); only one roof.
+- Wet-road reflection is faked (darker + shinier), no real SSR/planar
+  reflection in the GL Compatibility renderer.
+- Only the apple trees sway in storms; the MultiMesh trees/grass do not.
+- No Android APK (no Android SDK on this VM) and no Linux export this
+  time (by request).
+- Mixamo was not attempted (login failed before, no password).
+- Full remaining list with screenshot notes: `REMAINING-V4.md`.
+
+## Credits
+
+- Godot Engine 4.3 — https://godotengine.org (MIT)
+- Poly Haven (CC0) — https://polyhaven.com — PBR textures
+- ambientCG (CC0) — https://ambientcg.com — PBR textures
+- Poly Pizza (CC0/CC-BY 3.0) — https://poly.pizza — GLB models
+  (CC-BY creators listed in `ASSETS.md`)
+- Kenney City Kit (Roads) — https://kenney.nl (CC0)
+- Everything else (shaders, scripts, sounds) is code-generated.

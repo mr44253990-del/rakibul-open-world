@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dpv30jvc8wht6"
+path="res://.godot/imported/road-sign-empty-hanging.obj-84df4c20c3affb17d7fe0005b26dbbc3.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-sign-empty-hanging.obj-84df4c20c3affb17d7fe0005b26dbbc3.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-sign-empty-hanging.obj"
+dest_files=["res://.godot/imported/road-sign-empty-hanging.obj-84df4c20c3affb17d7fe0005b26dbbc3.mesh", "res://.godot/imported/road-sign-empty-hanging.obj-84df4c20c3affb17d7fe0005b26dbbc3.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

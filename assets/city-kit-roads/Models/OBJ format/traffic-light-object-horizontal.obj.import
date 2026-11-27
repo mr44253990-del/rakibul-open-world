@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c8jvlov0h7pku"
+path="res://.godot/imported/traffic-light-object-horizontal.obj-159a080c80256f6b52f3ea3745b0c6ca.mesh"
+
+[deps]
+
+files=["res://.godot/imported/traffic-light-object-horizontal.obj-159a080c80256f6b52f3ea3745b0c6ca.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/traffic-light-object-horizontal.obj"
+dest_files=["res://.godot/imported/traffic-light-object-horizontal.obj-159a080c80256f6b52f3ea3745b0c6ca.mesh", "res://.godot/imported/traffic-light-object-horizontal.obj-159a080c80256f6b52f3ea3745b0c6ca.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

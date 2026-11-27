@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cah6ebpepbe0b"
+path="res://.godot/imported/tile-low.obj-45379a19d7e6bcfc0f95f2b39f2e1be4.mesh"
+
+[deps]
+
+files=["res://.godot/imported/tile-low.obj-45379a19d7e6bcfc0f95f2b39f2e1be4.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/tile-low.obj"
+dest_files=["res://.godot/imported/tile-low.obj-45379a19d7e6bcfc0f95f2b39f2e1be4.mesh", "res://.godot/imported/tile-low.obj-45379a19d7e6bcfc0f95f2b39f2e1be4.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

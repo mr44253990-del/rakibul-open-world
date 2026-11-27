@@ -1,0 +1,265 @@
+[
+ {
+  "id": "tVqkTeQhCO",
+  "name": "Stylized Character",
+  "creator": "Zsky",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/tVqkTeQhCO",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Stylized_Character.glb",
+  "bbox": {
+   "min": [
+    -10.77,
+    -10.17,
+    -5.51
+   ],
+   "max": [
+    10.77,
+    8.25,
+    3.77
+   ],
+   "size": [
+    21.54,
+    18.41,
+    9.28
+   ],
+   "animations": [
+    "Shorts_01|Walk_Cycle",
+    "Armature|Chating_01",
+    "Armature|Falling",
+    "Armature|Grag_On_Ground",
+    "Armature|Iddle",
+    "Armature|Jump",
+    "Armature|Kick_L",
+    "Armature|Kick_R",
+    "Armature|Punch_L",
+    "Armature|Punch_R",
+    "Armature|Run_Cycle",
+    "Armature|T_Pose",
+    "Armature|Walk_Cycle",
+    "Armature|Wave"
+   ]
+  }
+ },
+ {
+  "id": "ozSIyRIcIj",
+  "name": "Block Character",
+  "creator": "J-Toastie",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/ozSIyRIcIj",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Block_Character.glb",
+  "bbox": {
+   "min": [
+    -0.01,
+    -0.01,
+    -0.01
+   ],
+   "max": [
+    0.01,
+    0.01,
+    0.01
+   ],
+   "size": [
+    0.02,
+    0.02,
+    0.02
+   ],
+   "animations": [
+    "Armature|Jump.001",
+    "Armature|Walk"
+   ]
+  }
+ },
+ {
+  "id": "alAfUm23MD",
+  "name": "Character",
+  "creator": "Cookies_Assets",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/alAfUm23MD",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Character.glb",
+  "bbox": {
+   "min": [
+    -0.04,
+    -0.01,
+    -0.01
+   ],
+   "max": [
+    0.04,
+    0.01,
+    0.07
+   ],
+   "size": [
+    0.09,
+    0.02,
+    0.08
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "7UnugCc3jl",
+  "name": "Bunny Character",
+  "creator": "Polygonal Mind",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/7UnugCc3jl",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Bunny_Character.glb",
+  "bbox": {
+   "min": [
+    -0.0,
+    0.0,
+    -0.02
+   ],
+   "max": [
+    0.0,
+    0.05,
+    0.02
+   ],
+   "size": [
+    0.01,
+    0.05,
+    0.05
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "cgdjE3cst7f",
+  "name": "Suit & Tie Guy",
+  "creator": "Ian MacGillivray",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/cgdjE3cst7f",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Suit_Tie_Guy.glb",
+  "bbox": {
+   "min": [
+    -0.17,
+    -0.28,
+    -0.08
+   ],
+   "max": [
+    0.17,
+    0.68,
+    0.1
+   ],
+   "size": [
+    0.35,
+    0.95,
+    0.18
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "eFDGg1depFs",
+  "name": "Voxel Character Male",
+  "creator": "Antonio Garcia del Rio",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/eFDGg1depFs",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Voxel_Character_Male.glb",
+  "bbox": {
+   "min": [
+    -52,
+    0,
+    -12
+   ],
+   "max": [
+    52,
+    88,
+    12
+   ],
+   "size": [
+    104,
+    88,
+    24
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "75ikp7NEDx",
+  "name": "Cube Woman Character",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/75ikp7NEDx",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Cube_Woman_Character.glb",
+  "bbox": {
+   "min": [
+    -0.01,
+    -0.01,
+    0.0
+   ],
+   "max": [
+    0.01,
+    0.01,
+    0.03
+   ],
+   "size": [
+    0.03,
+    0.01,
+    0.03
+   ],
+   "animations": [
+    "CharacterArmature|CharacterArmature|CharacterArmature|Death",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Death.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Duck",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Duck.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|HitReact",
+    "CharacterArmature|CharacterArmature|CharacterArmature|HitReact.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Idle",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Idle.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Idle_Attack",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Idle_Attack.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Idle_Hold",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Idle_Hold.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Jump",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Jump.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Jump_Idle",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Jump_Idle.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Jump_Land",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Jump_Land.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|No",
+    "CharacterArmature|CharacterArmature|CharacterArmature|No.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Punch",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Punch.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Run",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Run.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Run_Attack",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Run_Attack.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Run_Hold",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Run_Hold.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Walk",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Walk.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Walk_Hold",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Walk_Hold.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Wave",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Wave.001",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Yes",
+    "CharacterArmature|CharacterArmature|CharacterArmature|Yes.001"
+   ]
+  }
+ },
+ {
+  "id": "sWOZA820sH",
+  "name": "Cow Character",
+  "creator": "Polygonal Mind",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/sWOZA820sH",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/characters/Cow_Character.glb",
+  "bbox": {
+   "min": [
+    -0.0,
+    0.0,
+    -0.03
+   ],
+   "max": [
+    0.01,
+    0.05,
+    0.03
+   ],
+   "size": [
+    0.01,
+    0.05,
+    0.05
+   ],
+   "animations": []
+  }
+ }
+]

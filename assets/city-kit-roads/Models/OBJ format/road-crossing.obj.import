@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c6yfxn6a0askh"
+path="res://.godot/imported/road-crossing.obj-aa579f5c441cabebe732d7b0f3deea8b.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-crossing.obj-aa579f5c441cabebe732d7b0f3deea8b.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-crossing.obj"
+dest_files=["res://.godot/imported/road-crossing.obj-aa579f5c441cabebe732d7b0f3deea8b.mesh", "res://.godot/imported/road-crossing.obj-aa579f5c441cabebe732d7b0f3deea8b.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

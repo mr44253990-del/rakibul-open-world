@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cqhb4n0k6e8gu"
+path="res://.godot/imported/road-crossroad.obj-b360671d2f2cc4fb85ed6161a4eb593a.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-crossroad.obj-b360671d2f2cc4fb85ed6161a4eb593a.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-crossroad.obj"
+dest_files=["res://.godot/imported/road-crossroad.obj-b360671d2f2cc4fb85ed6161a4eb593a.mesh", "res://.godot/imported/road-crossroad.obj-b360671d2f2cc4fb85ed6161a4eb593a.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

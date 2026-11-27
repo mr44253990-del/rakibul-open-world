@@ -1,0 +1,227 @@
+class_name CircularMinimap
+extends Control
+## Real circular satellite minimap: a SubViewport + dedicated top-down
+## orthographic Camera3D renders the ACTUAL 3D world (roads, terrain,
+## buildings, water, trees) into a low-res ViewportTexture, shown through
+## a circular shader mask. NOT a drawn picture and NOT a static image.
+## A transparent overlay draws the player arrow, mission beacon, GPS
+## route, POI markers and the custom marker on top, in map space.
+## Performance: 256 px render target (128 px on Low), refreshed at 10 Hz.
+
+var zoom: float = 1.0 # 1 = whole 4 km map; >1 zooms in on the player
+var show_labels: bool = false
+var player_pos: Vector3 = Vector3.ZERO
+var player_yaw: float = 0.0
+var npcs: Array = []
+var cars: Array = []
+var mission_target: Vector3 = Vector3.ZERO
+var mission_active: bool = false
+var pois: Array = [] # [{"pos": Vector3, "kind": String, "label": String}]
+var render_size: int = 256
+var refresh_interval: float = 0.1
+
+var _viewport: SubViewport
+var _cam: Camera3D
+var _tex_rect: TextureRect
+var _overlay: MarkerOverlay
+var _refresh_timer: float = 0.0
+var _ring: Control
+
+
+class MarkerOverlay:
+	extends Control
+	var owner_map: CircularMinimap = null
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if owner_map == null:
+			return
+		var m: CircularMinimap = owner_map
+		# GPS route: dashed line from player to mission target.
+		if m.mission_active:
+			var a := m.world_to_map(Vector2(m.player_pos.x, m.player_pos.z))
+			var b := m.world_to_map(Vector2(m.mission_target.x, m.mission_target.z))
+			var dist := a.distance_to(b)
+			var steps := int(dist / 10.0)
+			for i in range(steps):
+				if i % 2 == 0:
+					var p0 := a.lerp(b, float(i) / float(maxi(steps, 1)))
+					var p1 := a.lerp(b, float(i + 1) / float(maxi(steps, 1)))
+					draw_line(p0, p1, Color(0.3, 0.8, 1.0, 0.9), 2.5)
+			_draw_diamond(b, 8.0, Color(1.0, 0.8, 0.1))
+			draw_arc(b, 12.0, 0, TAU, 20, Color(1.0, 0.8, 0.1, 0.7), 2.0)
+		# POI markers (ATM / bank / shop / gun shop / hospital / garage).
+		for p in m.pois:
+			var pos: Vector3 = p["pos"]
+			var mp := m.world_to_map(Vector2(pos.x, pos.z))
+			if not Rect2(Vector2.ZERO, m.size).has_point(mp):
+				continue
+			var col := Color(0.3, 0.8, 1.0)
+			var letter := "?"
+			match String(p["kind"]):
+				"atm":
+					col = Color(0.3, 0.9, 0.5)
+					letter = "$"
+				"bank":
+					col = Color(0.35, 0.6, 1.0)
+					letter = "B"
+				"shop":
+					col = Color(1.0, 0.75, 0.2)
+					letter = "S"
+				"gunshop":
+					col = Color(1.0, 0.35, 0.25)
+					letter = "G"
+				"hospital":
+					col = Color(1.0, 1.0, 1.0)
+					letter = "+"
+				"garage":
+					col = Color(0.8, 0.5, 1.0)
+					letter = "P"
+			draw_circle(mp, 7.0, col)
+			draw_arc(mp, 7.0, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
+			var f := ThemeDB.fallback_font
+			if f:
+				draw_string(f, mp + Vector2(-3.5, 4.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.9))
+		# Custom marker.
+		if Game.marker_active:
+			var mp := m.world_to_map(Vector2(Game.marker_pos.x, Game.marker_pos.z))
+			draw_circle(mp + Vector2(0, -4), 5.0, Color(1.0, 0.25, 0.25))
+			draw_colored_polygon(PackedVector2Array([
+				mp + Vector2(-5, -2), mp + Vector2(5, -2), mp + Vector2(0, 8)]), Color(1.0, 0.25, 0.25))
+		# Cars (white dots) and NPCs (green dots) — only when zoomed in,
+		# otherwise the whole-map view would be a dot cloud.
+		if m.zoom > 1.4:
+			for c in m.cars:
+				if c == null:
+					continue
+				draw_circle(m.world_to_map(Vector2(c.global_position.x, c.global_position.z)), 3.0, Color(1, 1, 1))
+			for n in m.npcs:
+				if n == null:
+					continue
+				draw_circle(m.world_to_map(Vector2(n.global_position.x, n.global_position.z)), 2.5, Color(0.3, 1.0, 0.4))
+		# Player arrow (magenta, rotates with yaw) — always centred.
+		var pp := m.world_to_map(Vector2(m.player_pos.x, m.player_pos.z))
+		var dir := Vector2(-sin(m.player_yaw), cos(m.player_yaw))
+		var fwd := pp + dir * 11.0
+		var left := pp + Vector2(dir.y, -dir.x) * 5.5 - dir * 5.5
+		var right := pp - Vector2(dir.y, -dir.x) * 5.5 - dir * 5.5
+		draw_colored_polygon(PackedVector2Array([fwd, left, right]), Color(0.75, 0.2, 0.95))
+		draw_arc(pp, 13.0, 0, TAU, 20, Color(1, 1, 1, 0.65), 1.5)
+
+	func _draw_diamond(c: Vector2, r: float, col: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([
+			c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)
+
+
+func _ready() -> void:
+	# STOP (not IGNORE): tapping the minimap opens the full map, and
+	# drags starting on it must not rotate the camera behind it.
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
+	_viewport = SubViewport.new()
+	_viewport.name = "MinimapViewport"
+	_viewport.size = Vector2i(render_size, render_size)
+	_viewport.own_world_3d = false # render the same world, from above
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	_viewport.transparent_bg = false
+	_viewport.disable_3d = false
+	add_child(_viewport)
+	_cam = Camera3D.new()
+	_cam.name = "MinimapCamera"
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam.size = 4200.0
+	_cam.near = 1.0
+	_cam.far = 1200.0
+	_cam.current = true
+	_cam.rotation_degrees = Vector3(-90, 0, 0)
+	_viewport.add_child(_cam)
+	_tex_rect = TextureRect.new()
+	_tex_rect.name = "MinimapTexture"
+	_tex_rect.texture = _viewport.get_texture()
+	_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float d = length(uv) * 2.0;
+	if (d > 1.0) { discard; }
+	vec4 c = texture(TEXTURE, UV);
+	// The top-down render is a pale, low-chroma wash (bright aerial
+	// grass texture + fog haze), so darken it and boost saturation for
+	// a readable satellite look: green grass, grey roads, blue water.
+	c.rgb *= 0.72;
+	float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+	c.rgb = mix(vec3(luma), c.rgb, 1.8);
+	// Subtle dark ring just inside the edge.
+	float ring = smoothstep(0.94, 0.99, d);
+	c.rgb = mix(c.rgb, vec3(0.0), ring * 0.35);
+	COLOR = c;
+}
+"""
+	var smat := ShaderMaterial.new()
+	smat.shader = shader
+	_tex_rect.material = smat
+	add_child(_tex_rect)
+	_overlay = MarkerOverlay.new()
+	_overlay.owner_map = self
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_overlay)
+	_ring = Control.new()
+	_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ring)
+	_update_camera(true)
+
+
+func set_render_size(px: int) -> void:
+	render_size = px
+	if _viewport:
+		_viewport.size = Vector2i(px, px)
+
+
+func ortho_size() -> float:
+	return 4200.0 / zoom
+
+
+func world_to_map(world: Vector2) -> Vector2:
+	# Camera always follows the player, so the player is the map centre.
+	var centre := Vector2(player_pos.x, player_pos.z)
+	var scale := size.x / ortho_size()
+	var p := (world - centre) * scale + size * 0.5
+	p.y = size.y - p.y
+	return p
+
+
+func map_to_world(map_pos: Vector2) -> Vector2:
+	var centre := Vector2(player_pos.x, player_pos.z)
+	var scale := size.x / ortho_size()
+	var p := Vector2(map_pos.x, size.y - map_pos.y)
+	return (p - size * 0.5) / scale + centre
+
+
+func _update_camera(force: bool = false) -> void:
+	if _cam == null:
+		return
+	_cam.size = ortho_size()
+	# Low altitude (150 m): the world's distance fog (density ~0.0008)
+	# would wash the ground almost white from 900 m; at 150 m the
+	# terrain keeps its colour. Still above every tower (~58 m) and
+	# mountain peak (~50 m).
+	_cam.position = Vector3(player_pos.x, 150.0, player_pos.z)
+	_cam.rotation_degrees = Vector3(-90, 0, 0)
+	if force or _refresh_timer <= 0.0:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _process(delta: float) -> void:
+	_refresh_timer -= delta
+	if _refresh_timer <= 0.0:
+		_refresh_timer = refresh_interval
+		_update_camera()
+		_overlay.queue_redraw()

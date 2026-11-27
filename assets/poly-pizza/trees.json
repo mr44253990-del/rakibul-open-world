@@ -1,0 +1,262 @@
+[
+ {
+  "id": "56cDueZB7TR",
+  "name": "Oak Tree",
+  "creator": "Esdras Paravizo",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/56cDueZB7TR",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Oak_Tree.glb",
+  "bbox": {
+   "min": [
+    -2.79,
+    -0.47,
+    -2.64
+   ],
+   "max": [
+    1.95,
+    4.51,
+    3.38
+   ],
+   "size": [
+    4.74,
+    4.99,
+    6.02
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "aAIOBNEaD5M",
+  "name": "Trees & Rocks",
+  "creator": "Sham Al Bdour",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/aAIOBNEaD5M",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Trees_Rocks.glb",
+  "bbox": {
+   "min": [
+    -40.55,
+    -2.53,
+    -36.0
+   ],
+   "max": [
+    44.63,
+    24.07,
+    30.4
+   ],
+   "size": [
+    85.18,
+    26.6,
+    66.39
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "bk19zLgwVAW",
+  "name": "Tree",
+  "creator": "konta johanna",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/bk19zLgwVAW",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Tree.glb",
+  "bbox": {
+   "min": [
+    -77.84,
+    -0.16,
+    -68.44
+   ],
+   "max": [
+    42.8,
+    149.57,
+    97.09
+   ],
+   "size": [
+    120.65,
+    149.73,
+    165.53
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "0rx_H4qbwBp",
+  "name": "Fall Tree V1",
+  "creator": "Danni Bittman",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/0rx_H4qbwBp",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Fall_Tree_V1.glb",
+  "bbox": {
+   "min": [
+    -0.78,
+    -2.17,
+    -1.04
+   ],
+   "max": [
+    1.1,
+    1.18,
+    1.13
+   ],
+   "size": [
+    1.88,
+    3.35,
+    2.18
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "cnDk3EzC3Gs",
+  "name": "Tree stump",
+  "creator": "Poly by Google",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/cnDk3EzC3Gs",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Tree_stump.glb",
+  "bbox": {
+   "min": [
+    -0.63,
+    -0.49,
+    -0.8
+   ],
+   "max": [
+    1.08,
+    0.55,
+    0.61
+   ],
+   "size": [
+    1.7,
+    1.04,
+    1.41
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "VYslw9DEi6",
+  "name": "Palm Trees",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/VYslw9DEi6",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Palm_Trees.glb",
+  "bbox": {
+   "min": [
+    -0.03,
+    -0.02,
+    -0.0
+   ],
+   "max": [
+    0.04,
+    0.03,
+    0.05
+   ],
+   "size": [
+    0.07,
+    0.05,
+    0.05
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "t9KbsfYdXz",
+  "name": "Tree",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/t9KbsfYdXz",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Tree.glb",
+  "bbox": {
+   "min": [
+    -77.84,
+    -0.16,
+    -68.44
+   ],
+   "max": [
+    42.8,
+    149.57,
+    97.09
+   ],
+   "size": [
+    120.65,
+    149.73,
+    165.53
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "aPFov1IaCWu",
+  "name": "Dead tree",
+  "creator": "Poly by Google",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/aPFov1IaCWu",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Dead_tree.glb",
+  "bbox": {
+   "min": [
+    -0.67,
+    -1.21,
+    -0.53
+   ],
+   "max": [
+    0.62,
+    1.02,
+    0.7
+   ],
+   "size": [
+    1.28,
+    2.23,
+    1.24
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "2ohXf_yaPki",
+  "name": "Tree Stump",
+  "creator": "Jarlan Perez",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/2ohXf_yaPki",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Tree_Stump.glb",
+  "bbox": {
+   "min": [
+    -0.08,
+    -0.06,
+    -0.09
+   ],
+   "max": [
+    0.1,
+    0.03,
+    0.09
+   ],
+   "size": [
+    0.18,
+    0.09,
+    0.17
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "Zt62gceKXZ",
+  "name": "Pine",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/Zt62gceKXZ",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/trees/Pine.glb",
+  "bbox": {
+   "min": [
+    -2.89,
+    -0.24,
+    -2.69
+   ],
+   "max": [
+    2.84,
+    7.14,
+    2.53
+   ],
+   "size": [
+    5.73,
+    7.38,
+    5.22
+   ],
+   "animations": []
+  }
+ }
+]

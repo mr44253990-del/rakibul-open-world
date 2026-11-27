@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dutd753mto2e"
+path="res://.godot/imported/light-curved.obj-fc03c2aa36b8485e2c8dd5f18db5b972.mesh"
+
+[deps]
+
+files=["res://.godot/imported/light-curved.obj-fc03c2aa36b8485e2c8dd5f18db5b972.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/light-curved.obj"
+dest_files=["res://.godot/imported/light-curved.obj-fc03c2aa36b8485e2c8dd5f18db5b972.mesh", "res://.godot/imported/light-curved.obj-fc03c2aa36b8485e2c8dd5f18db5b972.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

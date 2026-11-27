@@ -1,0 +1,80 @@
+[
+ {
+  "id": "Cz6yDaUcM9",
+  "name": "Car",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/Cz6yDaUcM9",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/cars/Car.glb",
+  "bbox": {
+   "min": [
+    -0.9,
+    0.01,
+    -2.11
+   ],
+   "max": [
+    0.9,
+    1.18,
+    2.11
+   ],
+   "size": [
+    1.81,
+    1.18,
+    4.22
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "TaH6bzuxoj",
+  "name": "Police Car",
+  "creator": "J-Toastie",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/TaH6bzuxoj",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/cars/Police_Car.glb",
+  "bbox": {
+   "min": [
+    -0.01,
+    -0.01,
+    -0.01
+   ],
+   "max": [
+    0.01,
+    0.01,
+    0.01
+   ],
+   "size": [
+    0.02,
+    0.01,
+    0.01
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "1mkmFkAz5v",
+  "name": "Sports Car",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/1mkmFkAz5v",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/cars/Sports_Car.glb",
+  "bbox": {
+   "min": [
+    -0.94,
+    -0.02,
+    -2.03
+   ],
+   "max": [
+    0.94,
+    1.19,
+    1.9
+   ],
+   "size": [
+    1.87,
+    1.2,
+    3.93
+   ],
+   "animations": []
+  }
+ }
+]

@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bxkemt3q36kxi"
+path="res://.godot/imported/electricity-pole-wide.obj-4984c886800b6ca0d4467bd9bf038b78.mesh"
+
+[deps]
+
+files=["res://.godot/imported/electricity-pole-wide.obj-4984c886800b6ca0d4467bd9bf038b78.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/electricity-pole-wide.obj"
+dest_files=["res://.godot/imported/electricity-pole-wide.obj-4984c886800b6ca0d4467bd9bf038b78.mesh", "res://.godot/imported/electricity-pole-wide.obj-4984c886800b6ca0d4467bd9bf038b78.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

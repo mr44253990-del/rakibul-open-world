@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://mhff0p5aoqei"
+path="res://.godot/imported/road-sign-object-stop.obj-9d1f0e507f767d7c242a199de7fe05db.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-sign-object-stop.obj-9d1f0e507f767d7c242a199de7fe05db.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-sign-object-stop.obj"
+dest_files=["res://.godot/imported/road-sign-object-stop.obj-9d1f0e507f767d7c242a199de7fe05db.mesh", "res://.godot/imported/road-sign-object-stop.obj-9d1f0e507f767d7c242a199de7fe05db.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://063vqyr87jgh"
+path="res://.godot/imported/road-side-entry.obj-a75e10a3f4f1a3403ac1210268a9230f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-side-entry.obj-a75e10a3f4f1a3403ac1210268a9230f.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-side-entry.obj"
+dest_files=["res://.godot/imported/road-side-entry.obj-a75e10a3f4f1a3403ac1210268a9230f.mesh", "res://.godot/imported/road-side-entry.obj-a75e10a3f4f1a3403ac1210268a9230f.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

@@ -1,0 +1,417 @@
+class_name Car
+extends CharacterBody3D
+## Simple arcade drivable car (CharacterBody3D, not VehicleBody3D — the
+## arcade model is stable on rough terrain and cheap to tune).
+## E (enter_car) to get in/out, W/S throttle & brake, A/D steering.
+## Headlights turn on automatically at night.
+
+const ENGINE_FORCE := 14.0
+const BRAKE_FORCE := 26.0
+const MAX_SPEED := 28.0 # m/s ~ 100 km/h
+const MAX_REVERSE := 8.0
+const STEER_MAX := 0.55 # radians
+const DRAG := 0.6
+
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var speed: float = 0.0
+var steer_angle: float = 0.0
+var driving: bool = false
+var color_name: String = "car"
+
+var wheels: Array[MeshInstance3D] = []
+var front_wheels: Array[MeshInstance3D] = []
+var headlights: Array[SpotLight3D] = []
+var engine_player: AudioStreamPlayer = null
+var glb_model: Node3D = null
+@onready var cam: Camera3D = $CarCamera
+var sound: Node = null
+# v3: AI traffic, lights, tire tracks, driver (for stealing).
+var ai_mode: bool = false
+var ai_waypoints: Array[Vector3] = []
+var ai_index: int = 0
+var ai_brake: bool = false
+var ai_brake_time: float = 0.0
+var ai_lane_offset: float = 0.0
+var ai_speed: float = 9.0
+var has_driver: bool = false
+var vehicle_kind: String = "car"
+var body_len: float = 4.4
+var brake_mat: StandardMaterial3D = null
+var reverse_mat: StandardMaterial3D = null
+var track_nodes: Array[Node3D] = []
+var track_dist: float = 0.0
+var _last_track_pos: Vector3 = Vector3.INF
+
+
+## glb_path: real low-poly car model (Poly Pizza). When given, the GLB
+## body is used instead of the code-built body/wheels.
+func build(body_color: Color, car_name: String, glb_path: String = "", p_body_len: float = 4.4, kind: String = "car") -> void:
+	color_name = car_name
+	name = car_name
+	vehicle_kind = kind
+	body_len = p_body_len
+	floor_snap_length = 0.5
+	floor_max_angle = deg_to_rad(50.0)
+	# Collision.
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.2 if kind == "bus" else 2.0, 1.1, body_len)
+	col.shape = shape
+	col.position = Vector3(0, 0.7, 0)
+	add_child(col)
+	if glb_path != "":
+		glb_model = GlbUtil.load_glb(glb_path)
+	if glb_model:
+		add_child(glb_model)
+		GlbUtil.normalize_to_length(glb_model, body_len)
+	else:
+		_build_code_body(body_color, kind)
+	# Headlights (two spotlights + emissive lenses).
+	var lens_mat := StandardMaterial3D.new()
+	lens_mat.albedo_color = Color(1.0, 0.95, 0.7)
+	lens_mat.emission_enabled = true
+	lens_mat.emission = Color(1.0, 0.95, 0.7)
+	lens_mat.emission_energy_multiplier = 0.0
+	for x in [-0.6, 0.6]:
+		var lens := MeshInstance3D.new()
+		var lbox := BoxMesh.new()
+		lbox.size = Vector3(0.35, 0.18, 0.1)
+		lens.mesh = lbox
+		lens.material_override = lens_mat
+		lens.position = Vector3(x, 0.85, body_len * 0.5 + 0.02)
+		add_child(lens)
+		var spot := SpotLight3D.new()
+		spot.position = Vector3(x, 0.85, body_len * 0.5)
+		spot.rotation_degrees = Vector3(0, 0, 0)
+		spot.light_color = Color(1.0, 0.95, 0.75)
+		spot.light_energy = 0.0
+		spot.spot_range = 30.0
+		spot.spot_angle = 32.0
+		add_child(spot)
+		headlights.append(spot)
+	# Brake lights (v3: stored material so they can glow when braking).
+	brake_mat = StandardMaterial3D.new()
+	brake_mat.albedo_color = Color(0.6, 0.05, 0.05)
+	brake_mat.emission_enabled = true
+	brake_mat.emission = Color(0.8, 0.05, 0.05)
+	brake_mat.emission_energy_multiplier = 0.4
+	for x in [-0.6, 0.6]:
+		var bl := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.35, 0.15, 0.08)
+		bl.mesh = b
+		bl.material_override = brake_mat
+		bl.position = Vector3(x, 0.85, -body_len * 0.5 - 0.02)
+		add_child(bl)
+	# Reverse lights (white, glow when reversing).
+	reverse_mat = StandardMaterial3D.new()
+	reverse_mat.albedo_color = Color(0.9, 0.9, 0.9)
+	reverse_mat.emission_enabled = true
+	reverse_mat.emission = Color(1, 1, 1)
+	reverse_mat.emission_energy_multiplier = 0.2
+	for x in [-0.25, 0.25]:
+		var rl := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		rb.size = Vector3(0.22, 0.12, 0.08)
+		rl.mesh = rb
+		rl.material_override = reverse_mat
+		rl.position = Vector3(x, 0.62, -body_len * 0.5 - 0.02)
+		add_child(rl)
+	# Chase camera.
+	var camera := Camera3D.new()
+	camera.name = "CarCamera"
+	camera.position = Vector3(0, 3.4, 7.5)
+	camera.rotation_degrees = Vector3(-12, 0, 0)
+	camera.current = false
+	add_child(camera)
+
+
+func _build_code_body(body_color: Color, kind: String = "car") -> void:
+	# Code-built body/cabin/wheels (fallback when no GLB model).
+	# v3 kinds have distinct shapes: truck (cab + cargo box), bus
+	# (long body + window stripe), pickup (body + open bed).
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = body_color
+	body_mat.metallic = 0.55
+	body_mat.roughness = 0.35
+	var blen := body_len
+	if kind == "truck":
+		# Cargo box (rear) + cab (front).
+		var cargo := MeshInstance3D.new()
+		var cbox := BoxMesh.new()
+		cbox.size = Vector3(2.0, 1.9, 3.6)
+		cargo.mesh = cbox
+		var cargo_mat := StandardMaterial3D.new()
+		cargo_mat.albedo_color = Color(0.85, 0.85, 0.8)
+		cargo_mat.roughness = 0.7
+		cargo.material_override = cargo_mat
+		cargo.position = Vector3(0, 1.35, -1.2)
+		add_child(cargo)
+		var cab := MeshInstance3D.new()
+		var cabbox := BoxMesh.new()
+		cabbox.size = Vector3(1.9, 1.5, 1.6)
+		cab.mesh = cabbox
+		cab.material_override = body_mat
+		cab.position = Vector3(0, 1.15, 1.9)
+		add_child(cab)
+		var windshield := MeshInstance3D.new()
+		var wbox := BoxMesh.new()
+		wbox.size = Vector3(1.7, 0.7, 0.1)
+		windshield.mesh = wbox
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.1, 0.14, 0.2)
+		glass.metallic = 0.8
+		glass.roughness = 0.15
+		windshield.material_override = glass
+		windshield.position = Vector3(0, 1.45, 2.72)
+		add_child(windshield)
+	elif kind == "bus":
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(2.2, 2.0, blen)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 1.3, 0)
+		add_child(body)
+		var stripe := MeshInstance3D.new()
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(2.24, 0.7, blen * 0.85)
+		stripe.mesh = sbox
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.12, 0.2, 0.28)
+		glass.metallic = 0.7
+		glass.roughness = 0.2
+		stripe.material_override = glass
+		stripe.position = Vector3(0, 1.75, 0)
+		add_child(stripe)
+	elif kind == "pickup":
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(1.9, 0.7, blen)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 0.75, 0)
+		add_child(body)
+		var cab := MeshInstance3D.new()
+		var cabbox := BoxMesh.new()
+		cabbox.size = Vector3(1.8, 0.7, 1.6)
+		cab.mesh = cabbox
+		cab.material_override = body_mat
+		cab.position = Vector3(0, 1.45, 0.9)
+		add_child(cab)
+		# Open bed walls (rear).
+		for sx in [-0.9, 0.9]:
+			var wall := MeshInstance3D.new()
+			var wbox := BoxMesh.new()
+			wbox.size = Vector3(0.1, 0.5, 1.9)
+			wall.mesh = wbox
+			wall.material_override = body_mat
+			wall.position = Vector3(sx, 1.35, -1.6)
+			add_child(wall)
+	else:
+		var body := MeshInstance3D.new()
+		var bbox := BoxMesh.new()
+		bbox.size = Vector3(1.9, 0.75, 4.2)
+		body.mesh = bbox
+		body.material_override = body_mat
+		body.position = Vector3(0, 0.75, 0)
+		add_child(body)
+		# Cabin.
+		var cabin := MeshInstance3D.new()
+		var cbox := BoxMesh.new()
+		cbox.size = Vector3(1.7, 0.65, 2.1)
+		cabin.mesh = cbox
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.1, 0.14, 0.2)
+		glass.metallic = 0.8
+		glass.roughness = 0.15
+		cabin.material_override = glass
+		cabin.position = Vector3(0, 1.4, -0.25)
+		add_child(cabin)
+	# Wheels.
+	var wheel_mat := StandardMaterial3D.new()
+	wheel_mat.albedo_color = Color(0.08, 0.08, 0.08)
+	wheel_mat.roughness = 0.95
+	var hub_mat := StandardMaterial3D.new()
+	hub_mat.albedo_color = Color(0.75, 0.75, 0.78)
+	hub_mat.metallic = 0.7
+	hub_mat.roughness = 0.3
+	for pos in [Vector3(-0.95, 0.42, body_len * 0.32), Vector3(0.95, 0.42, body_len * 0.32),
+			Vector3(-0.95, 0.42, -body_len * 0.32), Vector3(0.95, 0.42, -body_len * 0.32)]:
+		var pivot := Node3D.new()
+		pivot.position = pos
+		add_child(pivot)
+		var wheel := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.42
+		cyl.bottom_radius = 0.42
+		cyl.height = 0.3
+		cyl.radial_segments = 12
+		wheel.mesh = cyl
+		wheel.material_override = wheel_mat
+		wheel.rotation.z = PI / 2.0
+		pivot.add_child(wheel)
+		var hub := MeshInstance3D.new()
+		var hub_cyl := CylinderMesh.new()
+		hub_cyl.top_radius = 0.2
+		hub_cyl.bottom_radius = 0.2
+		hub_cyl.height = 0.32
+		hub_cyl.radial_segments = 8
+		hub.mesh = hub_cyl
+		hub.material_override = hub_mat
+		hub.rotation.z = PI / 2.0
+		pivot.add_child(hub)
+		wheels.append(wheel)
+		if pos.z > 0.0:
+			front_wheels.append(wheel)
+
+
+func _ready() -> void:
+	sound = get_tree().current_scene.get_node_or_null("SoundManager")
+	engine_player = AudioStreamPlayer.new()
+	engine_player.name = "EnginePlayer"
+	if sound:
+		engine_player.stream = sound.engine_stream
+		engine_player.volume_db = -14.0
+	add_child(engine_player)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = -0.5
+	var braking := false
+	if ai_mode:
+		# --- v3 AI driving: follow waypoints, brake on ai_brake. ---
+		if not ai_waypoints.is_empty():
+			var target: Vector3 = ai_waypoints[ai_index]
+			var side := global_transform.basis.x.normalized() * ai_lane_offset
+			target += side
+			var to := target - global_position
+			to.y = 0.0
+			if to.length() < 4.0:
+				ai_index = (ai_index + 1) % ai_waypoints.size()
+			else:
+				var want_yaw := atan2(-to.x, -to.z)
+				var yaw_diff := wrapf(want_yaw - rotation.y, -PI, PI)
+				steer_angle = lerpf(steer_angle, clampf(yaw_diff * 1.2, -STEER_MAX, STEER_MAX), delta * 5.0)
+				if ai_brake:
+					braking = true
+					speed = move_toward(speed, 0.0, BRAKE_FORCE * delta)
+				else:
+					speed = move_toward(speed, ai_speed, ENGINE_FORCE * 0.6 * delta)
+				if absf(speed) > 0.1:
+					rotate_y(-steer_angle * clampf(absf(speed) / 6.0, 0.0, 1.0) * delta * signf(speed))
+		for w in wheels:
+			w.rotate_x(speed * delta / 0.42)
+		for w in front_wheels:
+			w.get_parent().rotation.y = -steer_angle
+	elif driving:
+		var throttle := Input.get_axis("move_back", "move_forward")
+		if absf(Game.joy_vector.y) > 0.05:
+			throttle = -Game.joy_vector.y
+		# v4-UI touch driving cluster (GAS / BRAKE / REV buttons).
+		if Game.joy_gas_held:
+			throttle = 1.0
+		elif Game.joy_brake_held:
+			throttle = -1.0
+		elif Game.joy_reverse_held:
+			throttle = -0.7
+		var steer_input := Input.get_axis("move_left", "move_right")
+		if absf(Game.joy_vector.x) > 0.05:
+			steer_input = Game.joy_vector.x
+		if absf(Game.joy_steer) > 0.05:
+			steer_input = Game.joy_steer
+		# Handbrake: hard stop + no throttle.
+		if Game.joy_handbrake_held:
+			braking = true
+			speed = move_toward(speed, 0.0, BRAKE_FORCE * 1.6 * delta)
+			throttle = 0.0
+		# Throttle / brake.
+		if throttle > 0.05:
+			speed += ENGINE_FORCE * throttle * delta
+		elif throttle < -0.05:
+			braking = speed > 0.5
+			if speed > 0.5:
+				speed -= BRAKE_FORCE * delta
+			else:
+				speed -= ENGINE_FORCE * 0.6 * delta
+		else:
+			speed = move_toward(speed, 0.0, DRAG * 3.0 * delta)
+		speed = clampf(speed, -MAX_REVERSE, MAX_SPEED)
+		# Steering (less at high speed).
+		var target_steer := steer_input * STEER_MAX * clampf(1.0 - absf(speed) / (MAX_SPEED * 1.4), 0.35, 1.0)
+		steer_angle = lerpf(steer_angle, target_steer, delta * 6.0)
+		if absf(speed) > 0.1:
+			rotate_y(-steer_angle * clampf(absf(speed) / 6.0, 0.0, 1.0) * delta * signf(speed))
+		# Wheels.
+		for w in wheels:
+			w.rotate_x(speed * delta / 0.42)
+		for w in front_wheels:
+			w.get_parent().rotation.y = -steer_angle
+		# Engine sound.
+		if engine_player and engine_player.stream:
+			if not engine_player.playing:
+				engine_player.play()
+			engine_player.pitch_scale = 0.7 + absf(speed) / MAX_SPEED * 0.9
+			engine_player.volume_db = -16.0 + absf(speed) / MAX_SPEED * 6.0
+	else:
+		speed = move_toward(speed, 0.0, DRAG * 6.0 * delta)
+		if engine_player and engine_player.playing:
+			engine_player.stop()
+	# v3: brake lights glow while braking; reverse lights while reversing.
+	if brake_mat:
+		brake_mat.emission_energy_multiplier = 3.0 if braking else 0.4
+	if reverse_mat:
+		reverse_mat.emission_energy_multiplier = 2.5 if speed < -0.1 else 0.2
+	# v3: tire tracks on dirt / sand / wet road (capped, oldest removed).
+	if absf(speed) > 3.0 and (driving or ai_mode):
+		var on_dirt := TerrainMath.is_on_dirt_road(global_position.x, global_position.z)
+		var on_sand := TerrainMath.is_in_desert(global_position.x, global_position.z)
+		if on_dirt or on_sand or Game.weather_rain:
+			_spawn_track()
+	# Headlights at night (only when someone drives, to save light cost).
+	var want_light := Game.is_night and (driving or ai_mode)
+	for s in headlights:
+		s.light_energy = 3.0 if want_light else 0.0
+	# Horizontal drive velocity; keep the gravity-applied vertical velocity.
+	var hv := -transform.basis.z * speed
+	velocity.x = hv.x
+	velocity.z = hv.z
+	move_and_slide()
+	if driving:
+		Game.speed_kmh = absf(speed) * 3.6
+		Game.gear = "R" if speed < -0.5 else ("N" if absf(speed) < 0.5 else "D")
+		if absf(speed) > 1.0:
+			Game.fuel = maxf(0.0, Game.fuel - delta * 0.05)
+		Game.vehicle_condition = 100.0 # code cars do not take damage yet
+
+
+func _spawn_track() -> void:
+	if _last_track_pos != Vector3.INF and global_position.distance_to(_last_track_pos) < 1.2:
+		return
+	_last_track_pos = global_position
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.1, 0.08, 0.75)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 1.0
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	for sx in [-0.85, 0.85]:
+		var t := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.35, 0.03, 1.1)
+		t.mesh = b
+		t.material_override = mat
+		scene.add_child(t)
+		var side: Vector3 = global_transform.basis.x * float(sx)
+		t.global_position = global_position + side + global_transform.basis.z * (body_len * 0.32)
+		t.global_position.y = TerrainMath.height_at(t.global_position.x, t.global_position.z) + 0.09
+		t.global_rotation.y = rotation.y
+		track_nodes.append(t)
+	while track_nodes.size() > 100:
+		var old: Node = track_nodes.pop_front()
+		if old:
+			old.queue_free()

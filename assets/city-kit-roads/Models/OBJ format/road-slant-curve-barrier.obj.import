@@ -1,0 +1,22 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://fneu81dpi8fh"
+path="res://.godot/imported/road-slant-curve-barrier.obj-e512998165d2f73d7f20bcb349ca844a.mesh"
+
+[deps]
+
+files=["res://.godot/imported/road-slant-curve-barrier.obj-e512998165d2f73d7f20bcb349ca844a.mesh"]
+
+source_file="res://assets/city-kit-roads/Models/OBJ format/road-slant-curve-barrier.obj"
+dest_files=["res://.godot/imported/road-slant-curve-barrier.obj-e512998165d2f73d7f20bcb349ca844a.mesh", "res://.godot/imported/road-slant-curve-barrier.obj-e512998165d2f73d7f20bcb349ca844a.mesh"]
+
+[params]
+
+generate_tangents=true
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+optimize_mesh=true
+force_disable_mesh_compression=false

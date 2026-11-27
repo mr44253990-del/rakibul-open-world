@@ -1,0 +1,262 @@
+[
+ {
+  "id": "NBUHcJckRV",
+  "name": "Tent Frame",
+  "creator": "Kenney",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/NBUHcJckRV",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Tent_Frame.glb",
+  "bbox": {
+   "min": [
+    -0.27,
+    -0.0,
+    -0.28
+   ],
+   "max": [
+    0.27,
+    0.46,
+    0.28
+   ],
+   "size": [
+    0.54,
+    0.46,
+    0.56
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "CtHBJ1ufeW",
+  "name": "Lantern",
+  "creator": "Kay Lousberg",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/CtHBJ1ufeW",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Lantern.glb",
+  "bbox": {
+   "min": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "max": [
+    0.0,
+    0.01,
+    0.0
+   ],
+   "size": [
+    0.01,
+    0.01,
+    0.01
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "nYk2EGaBNh",
+  "name": "Wood Tent 1",
+  "creator": "CircuitZ",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/nYk2EGaBNh",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Wood_Tent_1.glb",
+  "bbox": {
+   "min": [
+    -0.9,
+    -0.01,
+    -1.04
+   ],
+   "max": [
+    0.9,
+    1.13,
+    1.04
+   ],
+   "size": [
+    1.81,
+    1.13,
+    2.09
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "0UCHhzSvIdB",
+  "name": "Lamp",
+  "creator": "Alex Safayan",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/0UCHhzSvIdB",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Lamp.glb",
+  "bbox": {
+   "min": [
+    -0.24,
+    -0.79,
+    -0.22
+   ],
+   "max": [
+    0.23,
+    0.32,
+    0.26
+   ],
+   "size": [
+    0.48,
+    1.11,
+    0.48
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "5V_1VoXNvgr",
+  "name": "Lamp",
+  "creator": "sirkitree",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/5V_1VoXNvgr",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Lamp.glb",
+  "bbox": {
+   "min": [
+    -0.24,
+    -0.79,
+    -0.22
+   ],
+   "max": [
+    0.23,
+    0.32,
+    0.26
+   ],
+   "size": [
+    0.48,
+    1.11,
+    0.48
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "dOSjmdmKaxi",
+  "name": "Bench",
+  "creator": "Ev Amitay",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/dOSjmdmKaxi",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Bench.glb",
+  "bbox": {
+   "min": [
+    -0.21,
+    -0.27,
+    -0.36
+   ],
+   "max": [
+    0.11,
+    0.2,
+    0.36
+   ],
+   "size": [
+    0.32,
+    0.47,
+    0.72
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "2EvQDFgG1H3",
+  "name": "Bench",
+  "creator": "Poly by Google",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/2EvQDFgG1H3",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Bench.glb",
+  "bbox": {
+   "min": [
+    -0.21,
+    -0.27,
+    -0.36
+   ],
+   "max": [
+    0.11,
+    0.2,
+    0.36
+   ],
+   "size": [
+    0.32,
+    0.47,
+    0.72
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "jLxjFxFRpw",
+  "name": "Bench",
+  "creator": "Quaternius",
+  "licence": "CC0 1.0",
+  "url": "https://poly.pizza/m/jLxjFxFRpw",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Bench.glb",
+  "bbox": {
+   "min": [
+    -0.21,
+    -0.27,
+    -0.36
+   ],
+   "max": [
+    0.11,
+    0.2,
+    0.36
+   ],
+   "size": [
+    0.32,
+    0.47,
+    0.72
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "3ytbP2GLb0b",
+  "name": "Park Bench",
+  "creator": "Sammy",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/3ytbP2GLb0b",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Park_Bench.glb",
+  "bbox": {
+   "min": [
+    -0.9,
+    -0.62,
+    -0.73
+   ],
+   "max": [
+    0.87,
+    0.27,
+    0.73
+   ],
+   "size": [
+    1.77,
+    0.89,
+    1.46
+   ],
+   "animations": []
+  }
+ },
+ {
+  "id": "5c0XBtFI9C2",
+  "name": "Bench",
+  "creator": "CMHT Oculus",
+  "licence": "CC-BY 3.0",
+  "url": "https://poly.pizza/m/5c0XBtFI9C2",
+  "file": "/home/hatch/workspace/godot-open-world/assets/poly-pizza/props/Bench.glb",
+  "bbox": {
+   "min": [
+    -0.21,
+    -0.27,
+    -0.36
+   ],
+   "max": [
+    0.11,
+    0.2,
+    0.36
+   ],
+   "size": [
+    0.32,
+    0.47,
+    0.72
+   ],
+   "animations": []
+  }
+ }
+]
