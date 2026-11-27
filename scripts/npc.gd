@@ -25,6 +25,13 @@ var bubble_timer: float = 0.0
 var health_bar: Sprite3D = null
 var umbrella: Node3D = null
 var _sidestep_timer: float = 0.0
+# v8 Stream C: obstacle avoidance + daily activity state.
+var obstacle_avoids: int = 0
+var shop_visits: int = 0
+var daily_state: String = "walk" # walk / shop / park / home / sit
+var _avoid_timer: float = 0.0
+var _avoid_dir: Vector3 = Vector3.ZERO
+var _shop_timer: float = 0.0
 # v6: pause (talk), flee, nav-agent override.
 var pause_timer: float = 0.0
 var flee_timer: float = 0.0
@@ -198,6 +205,65 @@ func set_flee(from_pos: Vector3, seconds: float) -> void:
 func set_pause(seconds: float) -> void:
 	pause_timer = seconds
 
+## v8: flee from an approaching car (not just the player on foot).
+func flee_from_car(car_pos: Vector3, seconds: float = 2.5) -> void:
+	if flee_timer > 0.0:
+		return
+	set_flee(car_pos, seconds)
+	say("Watch out! A car!")
+
+## v8: daily-activity destinations. SmartAI calls these on the routine
+## clock; the NPC walks there on its waypoint route, pauses (shops /
+## rests), then resumes its normal loop. Returns false if busy/down.
+func go_to_shop(shop_pos: Vector3) -> bool:
+	if down_timer > 0.0 or provoked:
+		return false
+	daily_state = "shop"
+	_shop_timer = 6.0
+	set_route([shop_pos])
+	return true
+
+func go_to_park(park_pos: Vector3) -> bool:
+	if down_timer > 0.0 or provoked:
+		return false
+	daily_state = "park"
+	_shop_timer = 8.0
+	set_route([park_pos])
+	return true
+
+func go_home(home_pos: Vector3) -> bool:
+	if down_timer > 0.0 or provoked:
+		return false
+	daily_state = "home"
+	set_route([home_pos])
+	return true
+
+## v8: obstacle ahead? Checks cars + the player in a 2.2 m cone in
+## front of the NPC. Returns a sidestep direction (or ZERO).
+func obstacle_ahead() -> Vector3:
+	var fwd := -global_transform.basis.z
+	var scene := get_tree().current_scene
+	if scene == null:
+		return Vector3.ZERO
+	var candidates: Array[Node3D] = []
+	var pl := scene.get_node_or_null("Player") as Node3D
+	if pl:
+		candidates.append(pl)
+	var cars = scene.get("cars")
+	if cars is Array:
+		for c in cars:
+			if c is Node3D:
+				candidates.append(c)
+	for other in candidates:
+		var to: Vector3 = other.global_position - global_position
+		to.y = 0.0
+		if to.length() < 2.2 and to.length() > 0.3 and to.normalized().dot(fwd) > 0.5:
+			# Sidestep to the side away from the obstacle.
+			var side := global_transform.basis.x
+			var away := side if to.normalized().dot(side) < 0.0 else -side
+			return away
+	return Vector3.ZERO
+
 
 func _process(delta: float) -> void:
 	if bubble_timer > 0.0:
@@ -325,6 +391,26 @@ func _process(delta: float) -> void:
 		else:
 			moving = true
 			var dir := to.normalized()
+			# v8: obstacle avoidance — a car / player right in front
+			# makes the NPC sidestep instead of walking through them.
+			if _avoid_timer > 0.0:
+				_avoid_timer -= delta
+				position += _avoid_dir * speed * 0.9 * delta
+			else:
+				var dodge := obstacle_ahead()
+				if dodge != Vector3.ZERO:
+					_avoid_dir = dodge
+					_avoid_timer = 0.8
+					obstacle_avoids += 1
+					say("Excuse me!")
+			# v8: arrived at a shop/park routine destination -> pause
+			# there (browse / rest), count the visit, resume the loop.
+			if (daily_state == "shop" or daily_state == "park") and _shop_timer > 0.0 and dist < 3.0:
+				_shop_timer = 0.0
+				shop_visits += 1
+				set_pause(5.0)
+				say("Browsing the shops..." if daily_state == "shop" else "Nice day in the park!")
+				daily_state = "walk"
 			position += dir * speed * delta
 			position.y = TerrainMath.height_at(position.x, position.z)
 			var target_yaw := atan2(-dir.x, -dir.z)
