@@ -35,15 +35,20 @@ name: Android APK (Godot 4.3)
 #   ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD instead of generating a
 #   new one -- a new keystore means Android treats it as a different
 #   app and users cannot update in place.
-# - KEYSTORE GOTCHA (v7, run 46035432406): setting the release
-#   keystore in editor_settings-4.3.tres alone is NOT enough -- the
-#   release export failed with "Code Signing: Could not find
-#   keystore". Godot 4.3 reads the signing keystore from the EXPORT
-#   PRESET (export_presets.cfg: keystore/release, keystore/
-#   release_user, keystore/release_password), so the workflow injects
-#   those lines into export_presets.cfg in CI (never committed) in
-#   the "Configure Android keystores" step below. The keystore
-#   password and the key password must be the same (Godot docs).
+# - KEYSTORE GOTCHA (v7, runs 46035432406 + 46036403449, proven by
+#   local reproduction with Godot 4.3): the signing keystore does NOT
+#   come from editor_settings-4.3.tres alone (run 46035432406 failed
+#   with "Code Signing: Could not find keystore") and NOT from
+#   keystore/* lines appended to export_presets.cfg either (run
+#   46036403449 failed with "Either Debug Keystore, Debug User AND
+#   Debug Password settings must be configured OR none of them" --
+#   Godot 4.3 ignores secret options in export_presets.cfg; they
+#   belong in .godot/export_credentials.cfg). The mechanism that
+#   WORKS is the GODOT_ANDROID_KEYSTORE_* environment variables
+#   (verified locally: with them set, no keystore error appears for
+#   either --export-debug or --export-release). So both export steps
+#   below export all six env vars. The keystore password and the key
+#   password must be the same (Godot docs).
 #   (Do NOT add a secrets-based `if:` step to this file: a step with
 #   `if: ${{ secrets.XXX != '' }}` made GitHub reject the whole
 #   workflow file at parse time with zero jobs created.)
@@ -190,23 +195,16 @@ jobs:
       - name: Import project (generates .godot cache)
         run: godot --headless --import --path .
 
-      - name: Configure Android keystores in export preset
-        run: |
-          # Godot 4.3 reads the signing keystore from the export preset,
-          # NOT from editor settings (see header comment). Append the
-          # keystore lines to export_presets.cfg here in CI only -- the
-          # Android preset is the last section in the file, so appending
-          # lands inside [preset.1.options]. The file with the password
-          # is never committed.
-          KS_DIR="$HOME/.local/share/godot/keystores"
-          REL_PASS=$(cat "$KS_DIR/release-keystore-pass.txt")
-          grep -q '^keystore/release=' export_presets.cfg || printf '%s\n' "keystore/debug=\"$KS_DIR/debug.keystore\"" 'keystore/debug_user="androiddebugkey"' 'keystore/debug_password="android"' "keystore/release=\"$KS_DIR/release.keystore\"" 'keystore/release_user="rakibul"' "keystore/release_password=\"$REL_PASS\"" >> export_presets.cfg
-          echo "keystore lines in export_presets.cfg:"
-          grep '^keystore/' export_presets.cfg | sed 's/password.*/password="***"/'
-
       - name: Build debug APK
         run: |
           mkdir -p build/android
+          KS_DIR="$HOME/.local/share/godot/keystores"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KS_DIR/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KS_DIR/release.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="rakibul"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(cat "$KS_DIR/release-keystore-pass.txt")"
           godot --headless --path . --export-debug "Android" build/android/rakibul-open-world-debug.apk
           ls -lh build/android/
 
