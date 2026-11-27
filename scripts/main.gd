@@ -2059,7 +2059,10 @@ func _run_tour7(delta: float) -> void:
 			_set_tour_view(Vector3(0, 0, -1400), 0.0, -2.0, 12.0)
 			print("[TOUR7] v7-8 highway")
 		9:
-			_set_tour_view(Vector3(620, 0, 700), 135.0, -2.0, 10.0)
+			# v7: (620,700) put the camera under a big flat surface (a v7
+			# model's ground plane near the park); shoot from 100 m south
+			# of the lawn, looking north across it instead.
+			_set_tour_view(Vector3(700, 0, 800), 0.0, -3.0, 10.0)
 			print("[TOUR7] v7-9 park")
 		10:
 			_set_tour_view(Vector3(-1150, 0, 150), 90.0, -2.0, 10.0)
