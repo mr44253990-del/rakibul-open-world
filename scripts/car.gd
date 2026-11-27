@@ -560,11 +560,14 @@ func _physics_process(delta: float) -> void:
 				else:
 					speed = move_toward(speed, ai_speed, ENGINE_FORCE * 0.6 * delta)
 				if absf(speed) > 0.1:
-					rotate_y(-steer_angle * clampf(absf(speed) / 6.0, 0.0, 1.0) * delta * signf(speed))
+					# v8 fix (Stream C root cause): yaw_diff > 0 means the car must
+					# turn left (yaw increases), so rotate_y must take +steer_angle.
+					# The old -steer_angle turned every left turn the long way round.
+					rotate_y(steer_angle * clampf(absf(speed) / 6.0, 0.0, 1.0) * delta * signf(speed))
 		for w in wheels:
 			w.rotate_x(speed * delta / 0.42)
 		for w in front_wheels:
-			w.get_parent().rotation.y = -steer_angle
+			w.get_parent().rotation.y = steer_angle
 	elif driving:
 		var throttle := Input.get_axis("move_back", "move_forward")
 		if absf(Game.joy_vector.y) > 0.05:

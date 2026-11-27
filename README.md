@@ -1,4 +1,4 @@
-# Rakibul Open World v7 — Godot 4 Game
+# Rakibul Open World v8 — Godot 4 Game
 
 **Engine:** Godot 4.3 stable (GL Compatibility renderer)
 **Type:** First-person open-world game — **4 km x 4 km map**, day/night,
@@ -7,7 +7,29 @@ snow biomes, **beach + sea**, ferris wheel, swimming, AI traffic +
 signals, car stealing, **wanted stars + police chase + roadblocks**,
 bank/ATM, gun shop, enterable interiors, glass skyline, satellite-style
 minimap, **24 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
-6 missions, **taxi rides, dynamic world events**, **148 Poly Pizza 3D models**.
+6 missions, **taxi rides, dynamic world events**, **199 Poly Pizza 3D models**.
+
+## What's new in v8 (2026-11-27, overnight mission)
+
+Plan: `PLAN-V8.md`. Assets manifest: `ASSETS-V8.md`. Remaining: `REMAINING-V8.md`.
+
+- **Landscape mode:** `project.godot` orientation was Portrait (1) — now Landscape (0).
+- **Split-screen touch:** left half = virtual joystick, right half = camera drag (multitouch,
+  no overlap, buttons don't rotate the camera) — `scripts/touch_zones.gd`.
+- **Car interior:** dashboard + instrument cluster + spinning steering wheel + seats + seated
+  driver figure; CAM cycles first-person interior / third-person / high-angle — `scripts/vehicle_interior.gd`.
+- **Road graph + traffic AI v3:** 512 nodes / 1036 edges / 30 intersections, A* routing, lane
+  following, signal stops, reroute, parking, off-road guard — `scripts/road_graph.gd`.
+  Also fixed the car AI steering-sign bug (`car.gd`: left turns went the long way round) and
+  moved 2 off-road spawns (AICar3, police cars) onto roads.
+- **World:** +51 Poly Pizza models (mango/apple/coconut/banana/fruit trees, flowers, grass,
+  rocks, fallen logs, modern houses, villas, apartments, skyscrapers, restaurants, hotels,
+  factories, warehouses), orchard 192 trees, 360 clusters, 23 buildings — road/sink violations 0.
+- **Graphics presets:** LOW/MEDIUM/HIGH/ULTRA with 18 real levers (MSAA, shadows, grass density,
+  view distance, streaming radius, FPS limit); streaming hysteresis + distance AI sleep;
+  animation jump/fall/land split, punch lock, death/get-up; rain fade, lightning, golden hour.
+- **Self-test: 290 checks ALL PASS** (was 212 in v7) — including 29 controls checks, 22 road/AI
+  checks, 18 graphics/streaming/animation checks, 7 world checks. 30 v8 screenshots.
 
 > **Honest note:** This is not a GTA 6-style AAA game — that is not
 > possible in one session. But v7 adds 148 real 3D models, real physics

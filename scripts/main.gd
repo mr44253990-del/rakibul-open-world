@@ -562,7 +562,7 @@ func _spawn_cars() -> void:
 	for i in range(2):
 		var pcar := Car.new()
 		pcar.build(Color(0.1, 0.15, 0.5), "PoliceChase%d" % i, "res://assets/poly-pizza/cars/Police_Car.glb", 4.4, "car")
-		_place_car(pcar, Vector3(380.0 + float(i) * 12.0, 0, 230.0), 0.0)
+		_place_car(pcar, Vector3(400.0, 0, 230.0 + float(i) * 12.0), 0.0)
 		pcar.ai_mode = true
 		pcar.has_driver = true
 		pcar.ai_speed = 13.0
@@ -572,7 +572,7 @@ func _spawn_cars() -> void:
 	var ai_defs: Array = [
 		[Color(0.9, 0.9, 0.2), "AICar1", Vector2(260, 250), 0, "rect"],
 		[Color(0.2, 0.8, 0.8), "AICar2", Vector2(540, 250), 1, "rect"],
-		[Color(0.8, 0.3, 0.7), "AICar3", Vector2(540, 540), 2, "rect"],
+		[Color(0.8, 0.3, 0.7), "AICar3", Vector2(550, 540), 2, "rect"],
 		[Color(0.9, 0.5, 0.2), "AICar4", Vector2(400, 260), 0, "vert"],
 		[Color(0.4, 0.4, 0.9), "AICar5", Vector2(400, 540), 1, "vert"],
 		[Color(0.3, 0.9, 0.3), "AICar6", Vector2(100, -150), 0, "mela"],
@@ -1620,6 +1620,46 @@ func _run_selftest(delta: float) -> void:
 			_check("v8 orchard trees >= 20", world.v8_vegetation.orchard_count >= 20)
 			_check("v8 orchard road violations 0", world.v8_vegetation.orchard_road_violations() == 0)
 			_check("v8 buildings placed >= 10", world.v8_buildings_placed >= 10)
+			# v8 checks (Stream A: landscape + split touch zones + car interior).
+			for pair in TouchZones.selftest_checks(hud):
+				_check(String(pair[0]), bool(pair[1]))
+			if not cars.is_empty():
+				for pair in VehicleInterior.selftest_checks(cars[0]):
+					_check(String(pair[0]), bool(pair[1]))
+			# v8 checks (Stream C: road graph + traffic AI v3 + NPC/wildlife/police).
+			for label in traffic_v2.v8_check_results():
+				_check(label, bool(traffic_v2.v8_check_results()[label]))
+			for label in smart_ai.v8_check_results():
+				_check(label, bool(smart_ai.v8_check_results()[label]))
+			for label in police_ai.v8_check_results():
+				_check(label, bool(police_ai.v8_check_results()[label]))
+			for label in wildlife_ai.v8_check_results():
+				_check(label, bool(wildlife_ai.v8_check_results()[label]))
+			_check("v8 off-road cars 0 after drive", traffic_v2.offroad_car_count() == 0)
+			# v8 checks (Stream D: graphics presets + streaming + animation + weather).
+			var _v8_preset_before := Settings.quality
+			var pv := Settings.validate_presets()
+			_check("v8 presets validate", bool(pv["ok"]))
+			Settings.apply_preset(3)
+			_check("v8 ultra applies msaa 4", Settings.msaa_level == 4)
+			_check("v8 ultra applies veg distance 2500", Settings.vegetation_distance == 2500.0)
+			_check("v8 ultra shadow splits 4", Settings.shadow_splits == 4)
+			Settings.apply_preset(0)
+			_check("v8 low applies shadows off", Settings.shadow_quality == 0)
+			_check("v8 low applies grass 0.25", Settings.grass_density == 0.25)
+			_check("v8 low applies msaa 0", Settings.msaa_level == 0)
+			Settings.apply_preset(_v8_preset_before)
+			_check("v8 streaming self-check", bool(streaming.self_check()["ok"]))
+			_check("v8 streaming loaded within total", streaming.loaded_chunks <= 64)
+			_check("v8 streaming detail radius <= stream radius", streaming.detail_radius() <= streaming.streaming_radius)
+			_check("v8 streaming ai sleep radius > 0", streaming.ai_sleep_radius() > 0.0)
+			_check("v8 anim states 27", AnimationStateMachine.STATES.size() == 27)
+			_check("v8 anim validate", bool(AnimationStateMachine.validate()["ok"]))
+			_check("v8 anim attack alias is punch", String(AnimationStateMachine.ALIASES.get("attack", "")) == "punch")
+			_check("v8 pool self-check", bool(pool.self_check()["ok"]))
+			_check("v8 weather self-check", bool(weather.self_check()["ok"]))
+			_check("v8 daynight self-check", bool(day_night.self_check()["ok"]))
+			_check("v8 golden hour at sunset", DayNight.golden_hour_factor(18.0) > 0.0)
 			selftest_stage = 1
 			selftest_timer = 0.0
 		1:
