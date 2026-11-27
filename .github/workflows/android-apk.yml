@@ -1,5 +1,33 @@
 name: Android APK (Godot 4.3)
 
+# Builds a small debug Android APK from this project on every push to
+# main and on manual dispatch.
+#
+# HOW IT WORKS
+# - Runs in barichello/godot-ci:4.3 (Godot 4.3 + Android SDK).
+# - The image does NOT ship export templates at the path Godot expects
+#   ($HOME/.local/share/godot/export_templates/4.3.stable), and it does
+#   not configure a debug keystore or the Java/Android SDK paths, so the
+#   "Prepare Android export environment" step sets all of that up:
+#   templates are copied from the image when present, otherwise
+#   downloaded from the Godot 4.3 release; a debug keystore is generated
+#   with keytool; editor_settings-4.3.tres is written with the SDK paths.
+# - Then `godot --headless --export-debug "Android"` builds a debug APK
+#   (signed with the generated debug keystore, no release keystore needed).
+#
+# SIGNED RELEASE APK (optional, manual):
+# - Add repository secrets ANDROID_KEYSTORE_BASE64,
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
+#   then run a release export with a release keystore configured.
+#   (Do NOT add a secrets-based `if:` step to this file: a step with
+#   `if: ${{ secrets.XXX != '' }}` made GitHub reject the whole
+#   workflow file at parse time with zero jobs created.)
+#
+# APK SIZE (kept small on purpose):
+# - Android export preset targets arm64 only (no x86_64, no 32-bit).
+# - ETC2/ASTC texture compression on (see export_presets.cfg).
+# - Debug symbols stripped; screenshots/ excluded from the export.
+
 on:
   push:
     branches: [main]
@@ -14,13 +42,84 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Prepare Android export environment
+        run: |
+          set -e
+          echo "HOME=$HOME"
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
+
+          # 1. Export templates (android_debug.apk / android_release.apk)
+          TPL_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$TPL_DIR"
+          if [ -f "$TPL_DIR/android_debug.apk" ]; then
+            echo "Export templates already present in $TPL_DIR"
+          elif [ -f "/root/.local/share/godot/export_templates/4.3.stable/android_debug.apk" ]; then
+            echo "Copying export templates from image (/root)..."
+            cp /root/.local/share/godot/export_templates/4.3.stable/android_debug.apk /root/.local/share/godot/export_templates/4.3.stable/android_release.apk "$TPL_DIR/"
+          else
+            echo "Downloading Godot 4.3 export templates..."
+            curl -sL -o /tmp/templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+            mkdir -p /tmp/templates
+            unzip -o -q /tmp/templates.tpz -d /tmp/templates
+            cp /tmp/templates/templates/android_debug.apk /tmp/templates/templates/android_release.apk "$TPL_DIR/"
+            rm -rf /tmp/templates /tmp/templates.tpz
+          fi
+          ls -la "$TPL_DIR" | grep android
+
+          # 2. Locate the Android SDK
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          for cand in /opt/android-sdk /opt/android_sdk /usr/lib/android-sdk "$HOME/Android/Sdk" /sdk; do
+            if [ -z "$SDK_DIR" ] && [ -d "$cand/build-tools" ]; then SDK_DIR="$cand"; fi
+          done
+          if [ -z "$SDK_DIR" ]; then
+            BT_DIR=$(find / -maxdepth 6 -type d -name "build-tools" 2>/dev/null | head -1)
+            SDK_DIR=$(dirname "$BT_DIR")
+          fi
+          echo "Android SDK: $SDK_DIR"
+          test -d "$SDK_DIR/build-tools" || { echo "ERROR: Android SDK not found"; exit 1; }
+
+          # 3. Locate Java (install a JDK if the image has none)
+          if ! command -v java >/dev/null 2>&1; then
+            echo "No Java found, installing openjdk-17-jdk-headless..."
+            apt-get update -qq && apt-get install -y -qq openjdk-17-jdk-headless
+          fi
+          JAVA_BIN=$(readlink -f "$(command -v java)")
+          JAVA_HOME_DIR=$(dirname "$(dirname "$JAVA_BIN")")
+          echo "Java: $JAVA_HOME_DIR ($JAVA_BIN)"
+
+          # 4. Generate a debug keystore (debug builds only; never committed)
+          KS_DIR="$HOME/.local/share/godot/keystores"
+          mkdir -p "$KS_DIR"
+          if [ ! -f "$KS_DIR/debug.keystore" ]; then
+            keytool -genkey -v -keystore "$KS_DIR/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ls -la "$KS_DIR"
+
+          # 5. Point Godot at the SDK / Java / keystore via editor settings
+          mkdir -p "$HOME/.config/godot"
+          {
+            echo '[gd_resource type="EditorSettings" format=3]'
+            echo ''
+            echo '[resource]'
+            echo "export/android/android_sdk_path = \"$SDK_DIR\""
+            echo "export/android/java_sdk_path = \"$JAVA_HOME_DIR\""
+            echo "export/android/debug_keystore = \"$KS_DIR/debug.keystore\""
+            echo 'export/android/debug_keystore_user = "androiddebugkey"'
+            echo 'export/android/debug_keystore_pass = "android"'
+          } > "$HOME/.config/godot/editor_settings-4.3.tres"
+          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+
       - name: Import project (generates .godot cache)
         run: godot --headless --import --path .
 
-      - name: Build debug APK (no keystore needed)
+      - name: Build debug APK
         run: |
           mkdir -p build/android
           godot --headless --path . --export-debug "Android" build/android/rakibul-open-world-debug.apk
+          ls -lh build/android/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
