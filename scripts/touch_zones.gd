@@ -182,6 +182,24 @@ func _apply_look(rel: Vector2) -> void:
 		hud.player.apply_touch_look(d)
 
 
+## First screen point in the wanted half that is not on excluded UI
+## (scans down from the top edge; used by the self-test so it works
+## even in a tiny headless viewport where the minimap covers most of
+## the screen).
+static func _pick_test_point(z: TouchZones, want_joy: bool) -> Vector2:
+	var vs := z.get_viewport().get_visible_rect().size
+	if vs.x < 10.0 or vs.y < 10.0:
+		vs = Vector2(1280, 720)
+	var x := vs.x * (0.16 if want_joy else 0.78)
+	var y := 4.0
+	while y < vs.y - 4.0:
+		var p := Vector2(x, y)
+		if not z._excluded(p):
+			return p
+		y += 8.0
+	return Vector2(x, vs.y * 0.5)
+
+
 ## ---- v8 self-test checks (called by the v8 verification driver;
 ## main.gd's --selftest flow is owned outside this stream, so these
 ## live here as callable checks instead of edits to main.gd).
@@ -200,15 +218,15 @@ static func selftest_checks(h: HUD) -> Array:
 	out.append(["v8 touch mode preserved", Settings.touch_mode in ["always", "auto", "hide"]])
 	out.append(["v8 touch zones below buttons", z != null and h.onfoot_controls != null and z.get_index() < h.onfoot_controls.get_index()])
 	if z != null and h.player != null and h.player.active and h.joystick != null and h.joystick.visible:
-		# Positions relative to the real viewport size (headless runs
+		# Test points relative to the real viewport size (headless runs
 		# have a tiny 64x64 viewport; the game is 1280x720). _on_touch
-		# zones by the same viewport size, so these must match it.
+		# zones by the same viewport size, so these must match it, and
+		# they must dodge the excluded UI rects (minimap/status cover
+		# most of a 64x64 viewport, so scan down from the top edge).
+		var joy_pos := _pick_test_point(z, true)
+		var cam_pos := _pick_test_point(z, false)
 		var vs := z.get_viewport().get_visible_rect().size
-		if vs.x < 10.0 or vs.y < 10.0:
-			vs = Vector2(1280, 720)
-		var joy_pos := Vector2(vs.x * 0.16, vs.y * 0.7)
-		var cam_pos := Vector2(vs.x * 0.78, vs.y * 0.55)
-		var cam_drag := cam_pos + Vector2(-vs.x * 0.08, -vs.y * 0.07)
+		var cam_drag := Vector2(maxf(cam_pos.x - vs.x * 0.08, 0.0), minf(cam_pos.y + vs.y * 0.10, vs.y - 1.0))
 		var yaw0 := h.player.rotation.y
 		var joy0 := Game.joy_vector
 		# Two simultaneous touches: camera finger (index 5, right half)
