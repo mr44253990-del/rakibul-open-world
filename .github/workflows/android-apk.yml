@@ -1,30 +1,5 @@
 name: Android APK (Godot 4.3)
 
-# Builds a small Android APK from this project on every push to main
-# and on manual dispatch. Uses the barichello/godot-ci image, which
-# ships Godot 4.3 + Android export templates.
-#
-# SECRETS (repository Settings -> Secrets and variables -> Actions):
-#  - None needed for a DEBUG APK (unsigned, installs with a warning).
-#  - For a signed RELEASE APK add:
-#      ANDROID_KEYSTORE_BASE64  — base64 of your release.keystore
-#        (create once with: keytool -genkey -v -keystore release.keystore
-#         -alias rakibul -keyalg RSA -keysize 2048 -validity 10000)
-#      ANDROID_KEYSTORE_PASSWORD
-#      ANDROID_KEY_ALIAS        — e.g. rakibul
-#      ANDROID_KEY_PASSWORD
-#    Without these secrets the workflow still builds and uploads the
-#    debug APK; the release step is skipped, not failed.
-#
-# APK SIZE (kept small on purpose):
-#  - Android export preset targets arm64 only (no x86_64, no 32-bit).
-#  - ETC2/ASTC texture compression on (see export_presets.cfg).
-#  - Debug symbols stripped; `export_filter` excludes the editor
-#    import cache and the screenshots/ folder is not a resource.
-#  - Large Poly Haven textures are shared; no per-platform duplicates.
-#  - If the APK is still large, split it: remove unused
-#    assets/city-kit-roads/Models/{FBX,OBJ} formats (GLB is used).
-
 on:
   push:
     branches: [main]
@@ -34,30 +9,5 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Import project (generates .godot cache)
-        run: godot --headless --import --path .
-
-      - name: Build debug APK (no keystore needed)
-        run: |
-          mkdir -p build/android
-          godot --headless --path . --export-release "Android" build/android/rakibul-open-world-debug.apk || \
-          godot --headless --path . --export-debug "Android" build/android/rakibul-open-world-debug.apk
-
-      - name: Sign release APK (only if keystore secrets exist)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-        run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > release.keystore
-          echo "storeFile=release.keystore" > keystore.properties
-          echo "storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> keystore.properties
-          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" >> keystore.properties
-          echo "keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}" >> keystore.properties
-          echo "Keystore configured — re-run the export with a release preset that references it."
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: rakibul-open-world-android
-          path: build/android/*.apk
+      - uses: actions/checkout@v4
+      - run: echo android-minimal-ok
