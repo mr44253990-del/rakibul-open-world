@@ -13,6 +13,25 @@ static var volume: float = 0.8 # 0..1
 static var mouse_sensitivity: float = 1.0 # 0.3..2.5 multiplier
 static var day_speed: float = 1.0 # 0.25..4 multiplier on the day cycle
 static var touch_visible: bool = true
+# v7: touch-control mode — "always" / "auto" / "hide". The old rule hid the
+# controls whenever emulate_touch_from_mouse was on, and project.godot
+# sets emulate_touch_from_mouse=true, so the joystick was ALWAYS hidden.
+static var touch_mode: String = "auto"
+
+
+## v7 central touch-visibility rule (single source of truth).
+## "always" -> show; "hide" -> hide; "auto" -> show when a touchscreen
+## exists OR touch emulation is on (desktop testing / Android emulator).
+## Legacy touch_visible=false forces "hide" for old save files.
+static func should_show_touch() -> bool:
+	if not touch_visible:
+		return false
+	if touch_mode == "always":
+		return true
+	if touch_mode == "hide":
+		return false
+	var emu := bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false))
+	return DisplayServer.is_touchscreen_available() or emu
 static var show_fps: bool = false # v4-UI: FPS is a debug setting, off by default
 static var ui_scale: float = 1.0 # v4-UI: 0.8..1.3
 # v5 graphics detail fields (per-preset defaults in PRESETS below).
@@ -82,6 +101,9 @@ static func load_settings() -> void:
 	mouse_sensitivity = float(cfg.get_value("controls", "mouse_sensitivity", 1.0))
 	day_speed = float(cfg.get_value("game", "day_speed", 1.0))
 	touch_visible = bool(cfg.get_value("controls", "touch_visible", true))
+	touch_mode = String(cfg.get_value("controls", "touch_mode", "auto"))
+	if touch_mode not in ["always", "auto", "hide"]:
+		touch_mode = "auto"
 	show_fps = bool(cfg.get_value("display", "show_fps", false))
 	ui_scale = clampf(float(cfg.get_value("display", "ui_scale", 1.0)), 0.8, 1.3)
 	# v5 detail fields (fall back to the preset defaults if absent).
@@ -113,6 +135,7 @@ static func save_settings() -> void:
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("game", "day_speed", day_speed)
 	cfg.set_value("controls", "touch_visible", touch_visible)
+	cfg.set_value("controls", "touch_mode", touch_mode)
 	cfg.set_value("display", "show_fps", show_fps)
 	cfg.set_value("display", "ui_scale", ui_scale)
 	cfg.save(SETTINGS_PATH)

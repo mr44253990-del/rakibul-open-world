@@ -121,7 +121,9 @@ func take_damage(amount: float) -> void:
 	if health <= 0.0:
 		down_timer = 8.0
 		if model_root:
-			model_root.rotation.x = deg_to_rad(80.0)
+			# v7: lie on the BACK (face up) so a knocked-down NPC reads as
+			# "down", not face-planted / upside-down.
+			model_root.rotation.x = deg_to_rad(-80.0)
 		say("Ouch! I give up...")
 
 

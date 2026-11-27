@@ -207,3 +207,13 @@ existing in-project assets:
 - **Sounds** — procedural only, in `scripts/sound_manager.gd`
   (surface footsteps, spatial 3D one-shots, rain ambience).
   No audio files.
+
+## v7 — Poly Pizza bulk download (2026-11-27)
+
+- **Source:** Poly Pizza (https://poly.pizza), via the official API search endpoint. Each model was downloaded from the `Download` GLB URL in the search response.
+- **Total:** 148 models, 91.09 MB, in `assets/poly_pizza_v7/<category>/<name>.glb` (each file ≤ 5 MB, glTF magic verified).
+- **Licences:** CC0 1.0 = 43 models, CC-BY 3.0 = 105 models. CC-BY models require creator credit — the full per-model list (name, Poly Pizza ID with link, licence, creator, category, path, size) is in `ASSETS-V7.md`.
+- **Categories (43):** house 8, building 8, tree 8, car 8, character 8, tractor 5, animal 4, person 4, shop 4, truck 4, pine/palm/grass/flower/bush/rock/bicycle/motorcycle/police/dog/cat/bank/hospital/lamp/sign/fence/bridge/boat/fruit/market/bus 3 each, apple/bench/chair/crane/deer/fountain/lifeguard/mango/surfboard/table/trash/umbrella 2 each.
+- **Placement:** `scripts/world_builder.gd` → `_build_v7_assets()` — houses in residential areas, shops/bank/hospital in the city, trees in jungle/park/wilderness (same model reused in many places), grass in fields, bicycles in the park, bins at roadsides, benches in the park/beach, boats on the lake/sea, figures in park/market/village. 114 distinct models were placed in the world (the rest were skipped by road clearance or zone retries).
+- **Notes:** "All Poly Pizza models" literally cannot be downloaded (thousands of models, GBs, hours) — v7 took the best/needed models per category, target 120+, achieved 148. No API key is stored anywhere in the project.
+- **No GTA assets:** no GTA logo, name or art is used anywhere in the game.

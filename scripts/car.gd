@@ -63,6 +63,8 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 		glb_model = GlbUtil.load_glb(glb_path)
 	if glb_model:
 		add_child(glb_model)
+		# v7: GLB cars face +Z; physics forward is -Z, so flip to face travel.
+		glb_model.rotation.y = PI
 		GlbUtil.normalize_to_length(glb_model, body_len)
 	else:
 		_build_code_body(body_color, kind)
@@ -78,10 +80,10 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 		lbox.size = Vector3(0.35, 0.18, 0.1)
 		lens.mesh = lbox
 		lens.material_override = lens_mat
-		lens.position = Vector3(x, 0.85, body_len * 0.5 + 0.02)
+		lens.position = Vector3(x, 0.85, -body_len * 0.5 - 0.02)  # v7: front is -Z
 		add_child(lens)
 		var spot := SpotLight3D.new()
-		spot.position = Vector3(x, 0.85, body_len * 0.5)
+		spot.position = Vector3(x, 0.85, -body_len * 0.5)  # v7: front is -Z
 		spot.rotation_degrees = Vector3(0, 0, 0)
 		spot.light_color = Color(1.0, 0.95, 0.75)
 		spot.light_energy = 0.0
@@ -101,7 +103,7 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 		b.size = Vector3(0.35, 0.15, 0.08)
 		bl.mesh = b
 		bl.material_override = brake_mat
-		bl.position = Vector3(x, 0.85, -body_len * 0.5 - 0.02)
+		bl.position = Vector3(x, 0.85, body_len * 0.5 + 0.02)  # v7: rear is +Z
 		add_child(bl)
 	# Reverse lights (white, glow when reversing).
 	reverse_mat = StandardMaterial3D.new()
@@ -115,7 +117,7 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 		rb.size = Vector3(0.22, 0.12, 0.08)
 		rl.mesh = rb
 		rl.material_override = reverse_mat
-		rl.position = Vector3(x, 0.62, -body_len * 0.5 - 0.02)
+		rl.position = Vector3(x, 0.62, body_len * 0.5 + 0.02)  # v7: rear is +Z
 		add_child(rl)
 	# Chase camera.
 	var camera := Camera3D.new()
@@ -152,14 +154,14 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		cargo_mat.albedo_color = Color(0.85, 0.85, 0.8)
 		cargo_mat.roughness = 0.7
 		cargo.material_override = cargo_mat
-		cargo.position = Vector3(0, 1.35, -1.2)
+		cargo.position = Vector3(0, 1.35, 1.2)  # v7: rear
 		add_child(cargo)
 		var cab := MeshInstance3D.new()
 		var cabbox := BoxMesh.new()
 		cabbox.size = Vector3(1.9, 1.5, 1.6)
 		cab.mesh = cabbox
 		cab.material_override = body_mat
-		cab.position = Vector3(0, 1.15, 1.9)
+		cab.position = Vector3(0, 1.15, -1.9)  # v7: front
 		add_child(cab)
 		var windshield := MeshInstance3D.new()
 		var wbox := BoxMesh.new()
@@ -170,7 +172,7 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		glass.metallic = 0.8
 		glass.roughness = 0.15
 		windshield.material_override = glass
-		windshield.position = Vector3(0, 1.45, 2.72)
+		windshield.position = Vector3(0, 1.45, -2.72)  # v7: front
 		add_child(windshield)
 	elif kind == "bus":
 		var body := MeshInstance3D.new()
@@ -204,7 +206,7 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		cabbox.size = Vector3(1.8, 0.7, 1.6)
 		cab.mesh = cabbox
 		cab.material_override = body_mat
-		cab.position = Vector3(0, 1.45, 0.9)
+		cab.position = Vector3(0, 1.45, -0.9)  # v7: front
 		add_child(cab)
 		# Open bed walls (rear).
 		for sx in [-0.9, 0.9]:
@@ -213,7 +215,7 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 			wbox.size = Vector3(0.1, 0.5, 1.9)
 			wall.mesh = wbox
 			wall.material_override = body_mat
-			wall.position = Vector3(sx, 1.35, -1.6)
+			wall.position = Vector3(sx, 1.35, 1.6)  # v7: rear bed
 			add_child(wall)
 	elif kind == "motorcycle":
 		# Narrow two-wheeler: slim body + seat + handlebar.
@@ -231,14 +233,14 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		var dark := StandardMaterial3D.new()
 		dark.albedo_color = Color(0.1, 0.1, 0.1)
 		seat.material_override = dark
-		seat.position = Vector3(0, 1.1, -0.4)
+		seat.position = Vector3(0, 1.1, 0.4)  # v7: seat behind handlebar
 		add_child(seat)
 		var bar := MeshInstance3D.new()
 		var bbox2 := BoxMesh.new()
 		bbox2.size = Vector3(0.9, 0.08, 0.08)
 		bar.mesh = bbox2
 		bar.material_override = dark
-		bar.position = Vector3(0, 1.15, 0.95)
+		bar.position = Vector3(0, 1.15, -0.95)  # v7: front
 		add_child(bar)
 	elif kind == "bicycle":
 		# Thin frame: top tube + down tube + seat + handlebar.
@@ -261,7 +263,7 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		var dark := StandardMaterial3D.new()
 		dark.albedo_color = Color(0.1, 0.1, 0.1)
 		seat.material_override = dark
-		seat.position = Vector3(0, 1.05, -0.5)
+		seat.position = Vector3(0, 1.05, 0.5)  # v7: rear
 		add_child(seat)
 	elif kind == "ambulance":
 		# White van body + red stripe + red cross on the roof.
@@ -329,7 +331,7 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		glass.metallic = 0.8
 		glass.roughness = 0.15
 		shield.material_override = glass
-		shield.position = Vector3(0, 1.5, 2.62)
+		shield.position = Vector3(0, 1.5, -2.62)  # v7: front
 		add_child(shield)
 	elif kind == "taxi":
 		# Yellow car body + TAXI roof sign.
@@ -429,7 +431,7 @@ func _build_code_body(body_color: Color, kind: String = "car") -> void:
 		hub.rotation.z = PI / 2.0
 		pivot.add_child(hub)
 		wheels.append(wheel)
-		if pos.z > 0.0:
+		if pos.z < 0.0:  # v7: front is -Z; steering used to hit the rear wheels
 			front_wheels.append(wheel)
 
 

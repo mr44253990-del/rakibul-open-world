@@ -1,4 +1,4 @@
-# Rakibul Open World v6 — Godot 4 Game
+# Rakibul Open World v7 — Godot 4 Game
 
 **Engine:** Godot 4.3 stable (GL Compatibility renderer)
 **Type:** First-person open-world game — **4 km x 4 km map**, day/night,
@@ -7,14 +7,28 @@ snow biomes, **beach + sea**, ferris wheel, swimming, AI traffic +
 signals, car stealing, **wanted stars + police chase + roadblocks**,
 bank/ATM, gun shop, enterable interiors, glass skyline, satellite-style
 minimap, **24 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
-6 missions, **taxi rides, dynamic world events**.
+6 missions, **taxi rides, dynamic world events**, **148 Poly Pizza 3D models**.
 
 > **Honest note:** This is not a GTA 6-style AAA game — that is not
-> possible in one session. But v6 builds real working AI, road and set
-> systems, not just pictures. The GTA VI logo/name is never used
-> (trademark) — the city is **"Rakibul City"**, written on the neon
-> billboard. **No Linux export this time** (by request): the deliverable
-> is the Godot project + headless import/self-test + Xvfb screenshots.
+> possible in one session. But v7 adds 148 real 3D models, real physics
+> props, and fixes the hidden touch controls, sunk buildings and
+> upside-down cars — working systems, not just pictures. The GTA VI
+> logo/name is never used (trademark) — the city is **"Rakibul City"**,
+> written on the neon billboard. **No Linux export this time** (by request):
+> the deliverable is the Godot project + headless import/self-test +
+> Xvfb screenshots + **debug and release Android APKs** (GitHub Actions).
+
+## What's new in v7 (2026-11-27)
+
+Plan: `PLAN-V7.md`. Assets manifest: `ASSETS-V7.md`. Remaining: `REMAINING-V7.md`.
+
+- **148 Poly Pizza 3D models** (`assets/poly_pizza_v7/`, 91 MB, CC0/CC-BY, full credits in `ASSETS-V7.md`): houses, buildings, trees, cars, characters, shops, bank, hospital, boats, benches, bicycles, tractors and more — **114 distinct models placed** in the world by `world_builder.gd` → `_build_v7_assets()`, each category where it belongs (houses in residential areas, shops in the city, trees in jungle/park, boats on the lake/sea). "All" Poly Pizza models literally cannot be downloaded (thousands of models, GBs) — v7 took the best per category, target 120+, achieved 148.
+- **Buildings no longer sink:** placement now uses `_ground_height()` — the maximum terrain height at the centre + 4 footprint corners, minus 0.15 m — and the self-test proves `building_sink_violations() == 0`.
+- **Cars/police no longer upside-down:** GLB cars are flipped `rotation.y = PI` (their forward is +Z, the game's is −Z), headlights/cabs/seats moved to the correct side, steering now uses the front wheels (`pos.z < 0`); knocked-down NPCs lie on their back, face up, instead of face-planting.
+- **Touch controls fixed (root cause):** `emulate_touch_from_mouse=true` made the old visibility formula always false, so the joystick was hidden on every device. Now `Settings.touch_mode` (Auto/Always/Hide) + `Settings.should_show_touch()`, with a Settings menu button; joystick + Jump/Sprint/Crouch are visible in every v7 screenshot.
+- **Physics:** 24 RigidBody3D trash items that get knocked aside when the player walks into them, falling leaves (GPU particles + fluttering leaf planes) under hero trees, 900 extra grass/flower/bush instances (`scripts/v7_physics.gd`).
+- **Self-test:** 14 new v7 checks (touch visible, sink 0, cars upright, steering wheels front, NPCs upright, trash/leaves counts, 114 models placed) — ALL PASS.
+- **Android:** the GitHub workflow now builds **both debug and release APKs** in one run (two artifacts) plus a release-keystore artifact (keystore generated in CI with `keytool -genkeypair`, never committed).
 
 ## What's new in v6 (2026-11-27)
 

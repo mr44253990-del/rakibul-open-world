@@ -66,6 +66,9 @@ var taxi_car: Car = null
 var tour6_mode: bool = false
 var tour6_timer: float = 0.0
 var tour6_step: int = -1
+var tour7_mode: bool = false
+var tour7_timer: float = 0.0
+var tour7_step: int = -1
 var _rain_on: bool = false
 
 
@@ -74,6 +77,7 @@ func _ready() -> void:
 	selftest_mode = "--selftest" in OS.get_cmdline_user_args()
 	uitour_mode = "--uitour" in OS.get_cmdline_user_args()
 	tour6_mode = "--tour6" in OS.get_cmdline_user_args()
+	tour7_mode = "--tour7" in OS.get_cmdline_user_args()
 	Settings.load_settings()
 	_setup_input_map()
 	var sound := SoundManager.new()
@@ -266,14 +270,17 @@ func _ready() -> void:
 	menu.quit_requested.connect(func(): get_tree().quit())
 	Game.in_menu = true
 	apply_settings()
-	if tour_mode or selftest_mode or uitour_mode or tour6_mode:
+	if tour_mode or selftest_mode or uitour_mode or tour6_mode or tour7_mode:
 		print("[BOOT] auto-play (tour/selftest/uitour/tour6)")
 		_on_play_requested(false)
 		if tour6_mode:
-			hud.touch_controls.visible = false
+			hud.touch_controls.visible = Settings.should_show_touch()
 			print("[TOUR6] v6 screenshot tour mode enabled")
+		if tour7_mode:
+			hud.touch_controls.visible = Settings.should_show_touch()
+			print("[TOUR7] v7 screenshot tour mode enabled")
 		if tour_mode:
-			hud.touch_controls.visible = false
+			hud.touch_controls.visible = Settings.should_show_touch()
 			print("[TOUR] screenshot tour mode enabled")
 		if uitour_mode:
 			# Force the mobile touch layout on (desktop/Xvfb has no
@@ -314,7 +321,7 @@ func _on_play_requested(continue_game: bool) -> void:
 	hud.visible = true
 	if v6_hud:
 		v6_hud.visible = true
-	hud.touch_controls.visible = Settings.touch_visible and DisplayServer.is_touchscreen_available() and not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false))
+	hud.touch_controls.visible = Settings.should_show_touch()  # v7: central touch rule
 	player.active = true
 	player.visible = true
 	player.set_physics_process(true)
@@ -338,7 +345,7 @@ func _on_play_requested(continue_game: bool) -> void:
 		hud.bind(player, cars, npcs, missions)
 		Game.show_toast("Save loaded — welcome back!")
 	else:
-		Game.show_toast("Welcome to Rakibul Open World v6! Start your mission.")
+		Game.show_toast("Welcome to Rakibul Open World v7! Start your mission.")
 	apply_settings()
 
 
@@ -491,7 +498,7 @@ func apply_settings() -> void:
 		ccam = cars[0].get_node("CarCamera") as Camera3D
 	Settings.apply_quality(day_night.world_env, day_night.sun, pcam, ccam)
 	if hud:
-		hud.touch_controls.visible = Settings.touch_visible and DisplayServer.is_touchscreen_available() and not bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false))
+		hud.touch_controls.visible = Settings.should_show_touch()  # v7: central touch rule
 
 
 func _place_car(car: Car, pos: Vector3, yaw_deg: float) -> void:
@@ -734,6 +741,8 @@ func _process(delta: float) -> void:
 				_capture_viewport(tour_capture_name)
 	if tour6_mode:
 		_run_tour6(delta)
+	if tour7_mode:
+		_run_tour7(delta)
 		if tour_capture_timer > 0.0:
 			tour_capture_timer -= delta
 			if tour_capture_timer <= 0.0:
@@ -1265,7 +1274,18 @@ func _run_tour(delta: float) -> void:
 
 func _set_tour_view(pos: Vector3, yaw_deg: float, pitch_deg: float, hour: float) -> void:
 	Game.time_hour = hour
-	player.position = Vector3(pos.x, TerrainMath.height_at(pos.x, pos.z) + 0.2, pos.z)
+	# v7: teleporting across the map can register as a huge fall and kill
+	# the player mid-tour (farm stop in v7); reset health and the death
+	# panel at every stop so the tour shows the world, not "YOU DIED!".
+	# The player is placed 3 m above the ground: at the park stop the
+	# lawn slab is higher than the terrain beside it, and a ground-level
+	# teleport put the camera UNDER the slab; a 3 m drop is below the
+	# 11 m/s fall-damage threshold, and the fall tracker is reset too.
+	Game.health = 100.0
+	hud.death_panel.visible = false
+	player.position = Vector3(pos.x, TerrainMath.height_at(pos.x, pos.z) + 3.0, pos.z)
+	player._fall_speed = 0.0
+	player._was_on_floor = true
 	player.rotation.y = deg_to_rad(yaw_deg)
 	player.head.rotation.x = deg_to_rad(pitch_deg)
 	player.velocity = Vector3.ZERO
@@ -1572,6 +1592,26 @@ func _run_selftest(delta: float) -> void:
 			_check("v6 object pool exists", pool != null)
 			_check("v6 wildlife flock wired", wildlife.flock_centre == wildlife_ai.flock_centre)
 			_check("v6 wildlife cars wired", wildlife.cars.size() == cars.size())
+			# v7 checks.
+			_check("v7 touch rule shows controls", Settings.should_show_touch())
+			_check("v7 touch controls visible", hud.touch_controls.visible)
+			_check("v7 touch mode auto", Settings.touch_mode == "auto")
+			_check("v7 joystick exists", hud.joystick != null)
+			_check("v7 building sink violations 0", world.building_sink_violations() == 0)
+			_check("v7 physics exists", world.v7_physics != null)
+			_check("v7 trash physics >= 12", world.v7_physics.trash_count >= 12)
+			_check("v7 leaf emitters >= 4", world.v7_physics.leaf_emitter_count >= 4)
+			_check("v7 extra vegetation >= 500", world.v7_physics.extra_veg_count >= 500)
+			_check("v7 glb car flipped to face travel", cars[0].glb_model != null and is_equal_approx(cars[0].glb_model.rotation.y, PI))
+			_check("v7 all cars upright", cars.all(func(c: Car) -> bool: return is_equal_approx(c.rotation.x, 0.0) and is_equal_approx(c.rotation.z, 0.0)))
+			var code_car: Car = null
+			for c in cars:
+				if c.glb_model == null and c.vehicle_kind == "car":
+					code_car = c
+					break
+			_check("v7 steering wheels are the front ones", code_car != null and code_car.front_wheels.all(func(w: MeshInstance3D) -> bool: return w.get_parent().position.z < 0.0))
+			_check("v7 npcs upright at start", npcs.all(func(n: NPC) -> bool: return n.model_root == null or is_equal_approx(n.model_root.rotation.x, 0.0)))
+			_check("v7 poly pizza models placed >= 60", world.v7_models_placed >= 60)
 			selftest_stage = 1
 			selftest_timer = 0.0
 		1:
@@ -1965,3 +2005,69 @@ func _check(label: String, ok: bool) -> void:
 	print("[SELFTEST] %s: %s" % ["PASS" if ok else "FAIL", label])
 	if not ok:
 		selftest_ok = false
+
+
+# ------------------------------------------------------------------ v7 tour
+# Captures screenshots/v7_*.png: 12 stops across the whole map.
+# Touch controls stay visible here (v7 fix: Settings.should_show_touch()
+# is true under touch emulation, and the tour no longer hides them).
+func _run_tour7(delta: float) -> void:
+	tour7_timer += delta
+	var step := int(tour7_timer / 3.0)
+	if step == tour7_step:
+		return
+	tour7_step = step
+	tour_capture_timer = 0.7
+	tour_capture_name = "v7_%d" % step
+	match step:
+		0:
+			menu.hide_all()
+			_on_play_requested(false)
+			hud.mission_banner.visible = false
+			if v6_hud:
+				v6_hud.visible = false
+			weather.set_weather("Sunny")
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -2.0, 10.0)
+			print("[TOUR7] v7-0 city + traffic")
+		1:
+			_set_tour_view(Vector3(-550, 0, 330), 180.0, -2.0, 11.0)
+			print("[TOUR7] v7-1 village")
+		2:
+			_set_tour_view(Vector3(-550, 0, -450), 45.0, -2.0, 10.0)
+			print("[TOUR7] v7-2 jungle")
+		3:
+			_set_tour_view(Vector3(720, 0, -580), 162.0, -3.0, 10.0)
+			print("[TOUR7] v7-3 mountains vista")
+		4:
+			_set_tour_view(Vector3(350, 0, -650), -99.0, -5.0, 10.0)
+			print("[TOUR7] v7-4 river + waterfall")
+		5:
+			_set_tour_view(Vector3(1830, 0, 0), -90.0, -2.0, 11.0)
+			print("[TOUR7] v7-5 beach + sea")
+		6:
+			_set_tour_view(Vector3(1135, 0, 1135), -135.0, -2.0, 11.0)
+			print("[TOUR7] v7-6 market")
+		7:
+			_enter_interior(2)
+			player.rotation.y = deg_to_rad(0.0)
+			player.head.rotation.x = deg_to_rad(-2.0)
+			print("[TOUR7] v7-7 bank interior")
+		8:
+			if _inside_interior >= 0:
+				_exit_interior()
+			hud.bank_panel.visible = false
+			_set_tour_view(Vector3(0, 0, -1400), 0.0, -2.0, 12.0)
+			print("[TOUR7] v7-8 highway")
+		9:
+			_set_tour_view(Vector3(620, 0, 700), 135.0, -2.0, 10.0)
+			print("[TOUR7] v7-9 park")
+		10:
+			_set_tour_view(Vector3(-1150, 0, 150), 90.0, -2.0, 10.0)
+			print("[TOUR7] v7-10 farm")
+		11:
+			weather.set_weather("Sunny")
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -2.0, 21.0)
+			print("[TOUR7] v7-11 night city")
+		_:
+			print("[TOUR7] done, quitting")
+			get_tree().quit()

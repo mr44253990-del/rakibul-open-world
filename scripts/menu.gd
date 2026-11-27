@@ -213,7 +213,7 @@ func _build_pause() -> void:
 	var resume_btn := _make_button("Resume")
 	resume_btn.pressed.connect(func(): get_tree().current_scene.toggle_pause())
 	vb.add_child(resume_btn)
-	var settings_btn := _make_button("সেটিংস (Settings)")
+	var settings_btn := _make_button("Settings")
 	settings_btn.pressed.connect(func(): show_settings("pause"))
 	vb.add_child(settings_btn)
 	var save_btn := _make_button("Save & go to menu")
@@ -304,6 +304,18 @@ func _build_settings() -> void:
 	_apply_font(touch_check, 19)
 	touch_check.toggled.connect(func(on: bool): Settings.touch_visible = on)
 	vb.add_child(touch_check)
+	# v7: touch mode — Always / Auto / Hide (tap to cycle).
+	var tm_btn := Button.new()
+	tm_btn.text = "Touch controls: " + Settings.touch_mode.capitalize()
+	_apply_font(tm_btn, 19)
+	tm_btn.pressed.connect(func():
+		var modes: Array[String] = ["auto", "always", "hide"]
+		var i := modes.find(Settings.touch_mode)
+		Settings.touch_mode = modes[(i + 1) % modes.size()]
+		tm_btn.text = "Touch controls: " + Settings.touch_mode.capitalize()
+		Settings.save_settings()
+	)
+	vb.add_child(tm_btn)
 	fps_check = CheckBox.new()
 	fps_check.text = "Show FPS counter"
 	fps_check.button_pressed = Settings.show_fps

@@ -69,7 +69,7 @@ func _physics_process(delta: float) -> void:
 		if _fall_speed > 11.0:
 			var dmg := (_fall_speed - 11.0) * 6.0
 			Game.damage_player(dmg)
-			Game.show_toast("উঁচু থেকে পড়লে! Health -%d" % int(dmg))
+			Game.show_toast("Fell from a height! Health -%d" % int(dmg))
 		_fall_speed = 0.0
 	_was_on_floor = is_on_floor()
 	# Crouch (C / touch button): slower, lower head.

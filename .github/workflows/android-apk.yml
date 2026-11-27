@@ -1,7 +1,7 @@
 name: Android APK (Godot 4.3)
 
-# Builds a small debug Android APK from this project on every push to
-# main and on manual dispatch.
+# Builds BOTH a debug and a release Android APK from this project on
+# every push to main and on manual dispatch (v7: two artifacts).
 #
 # HOW IT WORKS
 # - Runs in barichello/godot-ci:4.3 (Godot 4.3 + Android SDK).
@@ -20,10 +20,21 @@ name: Android APK (Godot 4.3)
 #   "configuration errors" list (has_valid_project_configuration sets
 #   valid=false with no message when ETC2/ASTC import is off).
 #
-# SIGNED RELEASE APK (optional, manual):
-# - Add repository secrets ANDROID_KEYSTORE_BASE64,
-#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
-#   then run a release export with a release keystore configured.
+# SIGNED RELEASE APK (v7):
+# - No repo secret with a release keystore exists, so the workflow
+#   generates a NEW release keystore in CI with
+#   `keytool -genkeypair` (NOT the debug keystore) and signs the
+#   release APK with it via editor settings
+#   (export/android/release_keystore*).
+# - The generated keystore + its credentials are uploaded as a
+#   SEPARATE artifact (rakibul-open-world-release-keystore) so the
+#   SAME keystore can be reused for future updates (same signing key
+#   = same app identity on Android). The keystore is NEVER committed
+#   to the repo. For later releases, put this keystore into the repo
+#   secrets ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD /
+#   ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD instead of generating a
+#   new one -- a new keystore means Android treats it as a different
+#   app and users cannot update in place.
 #   (Do NOT add a secrets-based `if:` step to this file: a step with
 #   `if: ${{ secrets.XXX != '' }}` made GitHub reject the whole
 #   workflow file at parse time with zero jobs created.)
@@ -119,9 +130,36 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+
+          # 4b. v7: generate a RELEASE keystore in CI (no repo secret
+          # exists). A fresh random password is used every run; it is
+          # written to release-keystore-info.txt next to the keystore
+          # so the SAME keystore can be reused for future updates.
+          # NEVER commit the keystore -- it leaves CI only as an
+          # artifact (see the "Upload release keystore" step).
+          REL_PASS=$(openssl rand -hex 12)
+          echo "$REL_PASS" > "$KS_DIR/release-keystore-pass.txt"
+          if [ ! -f "$KS_DIR/release.keystore" ]; then
+            keytool -genkeypair -v -keystore "$KS_DIR/release.keystore" \
+              -storepass "$REL_PASS" -alias rakibul -keypass "$REL_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Rakibul Open World,O=Rakibul,C=BD"
+          fi
+          {
+            echo "Rakibul Open World -- release keystore (generated in CI)"
+            echo "Keystore file: release.keystore"
+            echo "Alias: rakibul"
+            echo "Store password: $REL_PASS"
+            echo "Key password: $REL_PASS"
+            echo "Keep this file with the keystore. To sign future updates"
+            echo "with the SAME key, store the keystore as repo secret"
+            echo "ANDROID_KEYSTORE_BASE64 and the passwords above as"
+            echo "ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_PASSWORD"
+            echo "(alias secret ANDROID_KEY_ALIAS = rakibul)."
+          } > "$KS_DIR/release-keystore-info.txt"
           ls -la "$KS_DIR"
 
-          # 5. Point Godot at the SDK / Java / keystore via editor settings
+          # 5. Point Godot at the SDK / Java / keystores via editor settings
           mkdir -p "$HOME/.config/godot"
           {
             echo '[gd_resource type="EditorSettings" format=3]'
@@ -132,8 +170,13 @@ jobs:
             echo "export/android/debug_keystore = \"$KS_DIR/debug.keystore\""
             echo 'export/android/debug_keystore_user = "androiddebugkey"'
             echo 'export/android/debug_keystore_pass = "android"'
+            echo "export/android/release_keystore = \"$KS_DIR/release.keystore\""
+            echo 'export/android/release_keystore_user = "rakibul"'
+            echo "export/android/release_keystore_pass = \"$REL_PASS\""
           } > "$HOME/.config/godot/editor_settings-4.3.tres"
-          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+          # Show the settings with the release keystore password redacted
+          # (the real password lives only in release-keystore-info.txt).
+          sed 's/release_keystore_pass.*/release_keystore_pass = "***"/' "$HOME/.config/godot/editor_settings-4.3.tres"
 
       - name: Import project (generates .godot cache)
         run: godot --headless --import --path .
@@ -144,8 +187,32 @@ jobs:
           godot --headless --path . --export-debug "Android" build/android/rakibul-open-world-debug.apk
           ls -lh build/android/
 
-      - name: Upload APK
+      - name: Build release APK
+        run: |
+          godot --headless --path . --export-release "Android" build/android/rakibul-open-world-release.apk
+          ls -lh build/android/
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: rakibul-open-world-android
-          path: build/android/*.apk
+          name: rakibul-open-world-android-debug
+          path: build/android/rakibul-open-world-debug.apk
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rakibul-open-world-android-release
+          path: build/android/rakibul-open-world-release.apk
+
+      - name: Upload release keystore
+        run: |
+          mkdir -p build/keystore
+          cp "$HOME/.local/share/godot/keystores/release.keystore" build/keystore/
+          cp "$HOME/.local/share/godot/keystores/release-keystore-info.txt" build/keystore/
+          ls -lh build/keystore/
+
+      - name: Upload release keystore artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rakibul-open-world-release-keystore
+          path: build/keystore/

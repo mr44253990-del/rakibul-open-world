@@ -690,8 +690,9 @@ func _build_touch_controls() -> void:
 	var punch := _icon_button(onfoot_controls, "punch", "PUNCH", Vector2(-258, -330), Vector2(76, 76), glass, glass_b, 13,
 		func(down: bool): if down: Game.joy_punch_pressed = true, true, 1)
 	punch.name = "PunchButton"
-	var emulate_touch := bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false))
-	touch_controls.visible = Settings.touch_visible and DisplayServer.is_touchscreen_available() and not emulate_touch
+	# v7: central rule — the old formula hid the joystick whenever
+	# emulate_touch_from_mouse was on (which is always in this project).
+	touch_controls.visible = Settings.should_show_touch()
 
 
 func _build_driving_controls() -> void:

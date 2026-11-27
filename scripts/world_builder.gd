@@ -23,6 +23,11 @@ var heli: Node3D = null
 var _heli_angle: float = 0.0
 # v4: road-clearance audit + new landmarks.
 var placed_buildings: Array[Vector2] = []
+# v7: base Y of GLB/filler buildings, keyed "x,z" — the self-test uses
+# this to prove no base sits below the terrain at any corner.
+var placed_building_bases: Dictionary = {}
+# v7: how many Poly Pizza v7 models were placed (set by _build_v7_assets).
+var v7_models_placed: int = 0
 var placed_trees: Array[Vector2] = []
 var ferris_wheel: Node3D = null
 var _ferris_angle: float = 0.0
@@ -38,6 +43,8 @@ var v5_farm_props: int = 0
 var v5_rocks: int = 0
 var v5_bank_upgraded: bool = false
 var v5_puddles: Array[MeshInstance3D] = []
+# v7: physics + extra vegetation node (self-test reads these).
+var v7_physics: V7Physics = null
 
 
 func build() -> void:
@@ -74,6 +81,11 @@ func build() -> void:
 	_build_v5_road_props()
 	_build_v5_bank_upgrade()
 	_build_v5_mountains()
+	# v7: trash physics, falling leaves, extra vegetation.
+	v7_physics = V7Physics.new()
+	v7_physics.build(self)
+	# v7: Poly Pizza models placed by category/zone.
+	_build_v7_assets()
 
 
 # ---------------------------------------------------------------- textures
@@ -266,17 +278,31 @@ func _build_roads() -> void:
 				add_child(line)
 
 
+## v7: ground height for a building footprint — max of terrain height at
+## the centre + 4 corners, minus a small sink-in. Sampling only the centre
+## let one corner sink metres underground on a slope (the reported
+## "buildings sunk into the ground" bug).
+func _ground_height(x: float, z: float, half_w: float, half_d: float) -> float:
+	var h := TerrainMath.height_at(x, z)
+	for cx in [-half_w, half_w]:
+		for cz in [-half_d, half_d]:
+			h = maxf(h, TerrainMath.height_at(x + cx, z + cz))
+	return h - 0.15
+
+
 # ---------------------------------------------------------------- real GLB buildings
 func _place_glb_building(path: String, pos: Vector3, target_h: float, yaw_deg: float) -> Node3D:
 	if not TerrainMath.is_clear_of_road(pos.x, pos.z, 9.0):
 		push_warning("Building skipped: too close to a road at " + str(pos))
 		return null
 	placed_buildings.append(Vector2(pos.x, pos.z))
+	placed_building_bases["%s,%s" % [str(pos.x), str(pos.z)]] = _ground_height(pos.x, pos.z, 6.0, 6.0)
 	var inst := GlbUtil.load_glb(path)
 	if inst == null:
 		return null
 	var holder := Node3D.new()
-	holder.position = Vector3(pos.x, TerrainMath.height_at(pos.x, pos.z), pos.z)
+	# v7: footprint-aware ground height (GLB houses are ~8-12 m wide).
+	holder.position = Vector3(pos.x, _ground_height(pos.x, pos.z, 6.0, 6.0), pos.z)
 	holder.rotation.y = deg_to_rad(yaw_deg)
 	holder.add_child(inst)
 	GlbUtil.normalize_to_height(inst, target_h)
@@ -357,7 +383,8 @@ func _build_filler_buildings() -> void:
 		var bw := rng.randf_range(10.0, 16.0)
 		var bd := rng.randf_range(10.0, 16.0)
 		var bh := rng.randf_range(9.0, 22.0)
-		var base_y := TerrainMath.height_at(x, z)
+		var base_y := _ground_height(x, z, bw * 0.5, bd * 0.5)  # v7: corners, not centre
+		placed_building_bases["%s,%s" % [str(x), str(z)]] = base_y
 		var body := StaticBody3D.new()
 		body.name = "FillerBuilding%d" % i
 		body.position = Vector3(x, base_y + bh * 0.5, z)
@@ -753,7 +780,7 @@ func _build_glass_towers() -> void:
 		glass.metallic = 0.85
 		glass.roughness = 0.12
 		var body := StaticBody3D.new()
-		body.position = Vector3(p.x, TerrainMath.height_at(p.x, p.y) + h * 0.5, p.y)
+		body.position = Vector3(p.x, _ground_height(p.x, p.y, w * 0.5, w * 0.5) + h * 0.5, p.y)  # v7
 		var mi := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(w, h, w * (0.8 if i % 2 == 0 else 1.2))
@@ -1545,7 +1572,7 @@ func _build_cylinder_towers() -> void:
 		glass.metallic = 0.85
 		glass.roughness = 0.12
 		var body := StaticBody3D.new()
-		body.position = Vector3(p.x, TerrainMath.height_at(p.x, p.y) + h * 0.5, p.y)
+		body.position = Vector3(p.x, _ground_height(p.x, p.y, r, r) + h * 0.5, p.y)  # v7
 		var mi := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = r
@@ -2181,6 +2208,24 @@ func _build_v5_mountains() -> void:
 		add_child(cap)
 
 # v4 audit: how many recorded tree/building placements sit on a road.
+## v7: count buildings whose base sits below the highest terrain point
+## under their footprint (i.e. sunk into the ground at some corner).
+func building_sink_violations() -> int:
+	var bad := 0
+	for p in placed_buildings:
+		var key := "%s,%s" % [str(p.x), str(p.y)]
+		if not placed_building_bases.has(key):
+			continue # only GLB/filler buildings are tracked
+		var base_y: float = placed_building_bases[key]
+		var top := TerrainMath.height_at(p.x, p.y)
+		for cx in [-6.0, 6.0]:
+			for cz in [-6.0, 6.0]:
+				top = maxf(top, TerrainMath.height_at(p.x + cx, p.y + cz))
+		if base_y < top - 0.6:
+			bad += 1
+	return bad
+
+
 func road_violations() -> int:
 	var bad := 0
 	for p in placed_buildings:
@@ -2274,3 +2319,202 @@ func _build_water() -> void:
 	foam.position = Vector3(1772.0, TerrainMath.WATER_LEVEL + 0.12, 0.0)
 	foam.name = "BeachFoam"
 	add_child(foam)
+
+
+# ------------------------------------------------------------------ v7: Poly Pizza assets
+# Scans assets/poly_pizza_v7/<category>/*.glb (downloaded by the v7
+# download run) and places each category where it belongs. Missing or
+# empty categories are skipped, so a partial download still builds.
+# v7_models_placed counts DISTINCT model files placed at least once.
+var _v7_placed_files: Dictionary = {}
+
+
+func _v7_glb_files(category: String) -> Array[String]:
+	var dir_path := "res://assets/poly_pizza_v7/" + category
+	var files: Array[String] = []
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return files
+	d.list_dir_begin()
+	var f := d.get_next()
+	while f != "":
+		if f.ends_with(".glb"):
+			files.append(dir_path + "/" + f)
+		f = d.get_next()
+	return files
+
+
+func _v7_spot_in(zone: String, rng: RandomNumberGenerator) -> Vector2:
+	for _try in range(80):
+		var x := rng.randf_range(-1900.0, 1900.0)
+		var z := rng.randf_range(-1900.0, 1900.0)
+		var ok := false
+		match zone:
+			"jungle": ok = TerrainMath.is_in_jungle(x, z)
+			"park": ok = Vector2(x, z).distance_to(Vector2(700, 700)) < 45.0
+			"city": ok = TerrainMath.is_in_city(x, z)
+			"village": ok = TerrainMath.is_in_village(x, z)
+			"suburb": ok = TerrainMath.is_in_suburb(x, z)
+			"town2": ok = TerrainMath.is_in_town2(x, z)
+			"farm": ok = TerrainMath.is_in_farm(x, z)
+			"beach": ok = TerrainMath.is_in_beach(x, z)
+			"lake": ok = TerrainMath.is_in_lake(x, z)
+			"sea": ok = TerrainMath.is_in_sea(x, z)
+			"wilderness": ok = TerrainMath.is_in_wilderness(x, z)
+			"market": ok = Vector2(x, z).distance_to(Vector2(1135, 1135)) < 60.0
+			"valley": ok = TerrainMath.is_in_valley(x, z)
+			"anywhere": ok = true
+		if ok:
+			return Vector2(x, z)
+	return Vector2(700, 700)
+
+
+func _v7_place(path: String, spot: Vector2, target_h: float, yaw_deg: float, clearance: float, collision: bool) -> bool:
+	if not TerrainMath.is_clear_of_road(spot.x, spot.y, clearance):
+		return false
+	var inst := GlbUtil.load_glb(path)
+	if inst == null:
+		return false
+	var holder := Node3D.new()
+	holder.name = "V7_" + path.get_file().get_basename()
+	holder.position = Vector3(spot.x, _ground_height(spot.x, spot.y, 2.0, 2.0), spot.y)
+	holder.rotation.y = deg_to_rad(yaw_deg)
+	holder.add_child(inst)
+	GlbUtil.normalize_to_height(inst, target_h)
+	add_child(holder)
+	if collision:
+		var box := GlbUtil.measure_aabb_collect(inst)
+		var body := StaticBody3D.new()
+		body.position = holder.position
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(maxf(box.size.x, 1.0), maxf(box.size.y, 1.0), maxf(box.size.z, 1.0))
+		col.shape = shape
+		col.position = Vector3(box.position.x + box.size.x * 0.5, box.position.y + box.size.y * 0.5, box.position.z + box.size.z * 0.5).rotated(Vector3.UP, holder.rotation.y)
+		body.add_child(col)
+		add_child(body)
+	if not _v7_placed_files.has(path):
+		_v7_placed_files[path] = true
+		v7_models_placed += 1
+	return true
+
+
+func _build_v7_assets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	# Trees: reuse the same few models in many places (jungle/park/wild).
+	var tree_files: Array[String] = []
+	for cat in ["tree", "pine", "palm"]:
+		tree_files.append_array(_v7_glb_files(cat))
+	var tree_zones: Array[String] = ["jungle", "jungle", "jungle", "park", "wilderness", "wilderness"]
+	for i in range(mini(60, tree_files.size() * 6)):
+		if tree_files.is_empty():
+			break
+		var path: String = tree_files[i % tree_files.size()]
+		var spot := _v7_spot_in(tree_zones[i % tree_zones.size()], rng)
+		_v7_place(path, spot, rng.randf_range(6.0, 14.0), rng.randf_range(0.0, 360.0), 7.0, false)
+	# Houses/buildings: residential + city, footprint ground height.
+	var house_files: Array[String] = []
+	for cat in ["house", "building"]:
+		house_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(18, house_files.size() * 2)):
+		if house_files.is_empty():
+			break
+		var path: String = house_files[i % house_files.size()]
+		var zone: String = ["village", "suburb", "town2", "city"][i % 4]
+		var spot := _v7_spot_in(zone, rng)
+		if _place_glb_building(path, Vector3(spot.x, 0, spot.y), rng.randf_range(6.0, 16.0), rng.randf_range(0.0, 360.0)) != null:
+			if not _v7_placed_files.has(path):
+				_v7_placed_files[path] = true
+				v7_models_placed += 1
+	# Commercial: shop/bank/hospital/police in the city.
+	for cat in ["shop", "bank", "hospital", "police"]:
+		for path in _v7_glb_files(cat):
+			var spot := _v7_spot_in("city", rng)
+			if _place_glb_building(path, Vector3(spot.x, 0, spot.y), 8.0, rng.randf_range(0.0, 360.0)) != null:
+				_v7_placed_files[path] = true
+				v7_models_placed += 1
+	# Small vegetation: grass/flower/bush/rock in fields and wild areas.
+	var veg_files: Array[String] = []
+	for cat in ["grass", "flower", "bush", "rock"]:
+		veg_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(40, veg_files.size() * 4)):
+		if veg_files.is_empty():
+			break
+		var path: String = veg_files[i % veg_files.size()]
+		var spot := _v7_spot_in(["farm", "wilderness", "valley"][i % 3], rng)
+		_v7_place(path, spot, rng.randf_range(0.5, 2.5), rng.randf_range(0.0, 360.0), 7.0, false)
+	# Park/beach props: bench, lamp, sign, table, chair, umbrella.
+	var prop_files: Array[String] = []
+	for cat in ["bench", "lamp", "sign", "table", "chair", "umbrella"]:
+		prop_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(18, prop_files.size() * 2)):
+		if prop_files.is_empty():
+			break
+		var path: String = prop_files[i % prop_files.size()]
+		var spot := _v7_spot_in(["park", "beach", "market"][i % 3], rng)
+		_v7_place(path, spot, rng.randf_range(1.0, 3.0), rng.randf_range(0.0, 360.0), 7.0, false)
+	# Bicycles/motorcycles parked near the park and roadsides.
+	var bike_files: Array[String] = []
+	for cat in ["bicycle", "motorcycle"]:
+		bike_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(8, bike_files.size() * 2)):
+		if bike_files.is_empty():
+			break
+		var path: String = bike_files[i % bike_files.size()]
+		var spot := _v7_spot_in(["park", "city"][i % 2], rng)
+		_v7_place(path, spot, 1.2, rng.randf_range(0.0, 360.0), 7.0, false)
+	# Bins at roadsides (visual; the physics trash is in v7_physics.gd).
+	for path in _v7_glb_files("bin"):
+		var spot := _v7_spot_in("city", rng)
+		_v7_place(path, spot, 1.2, rng.randf_range(0.0, 360.0), 7.5, false)
+	for path in _v7_glb_files("trash"):
+		var spot := _v7_spot_in("city", rng)
+		_v7_place(path, spot, 0.8, rng.randf_range(0.0, 360.0), 7.5, false)
+	# Boats on the lake and the sea.
+	var boat_files: Array[String] = _v7_glb_files("boat")
+	for i in range(mini(4, boat_files.size())):
+		var spot := _v7_spot_in(["lake", "sea"][i % 2], rng)
+		_v7_place(boat_files[i], spot, 2.5, rng.randf_range(0.0, 360.0), 7.0, false)
+	# People/animals as static figures (park, market, village).
+	var figure_files: Array[String] = []
+	for cat in ["character", "person", "animal", "dog", "cat", "deer"]:
+		figure_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(12, figure_files.size())):
+		var spot := _v7_spot_in(["park", "market", "village"][i % 3], rng)
+		_v7_place(figure_files[i], spot, 1.7, rng.randf_range(0.0, 360.0), 7.0, false)
+	# Parked vehicles (static props) near city roads.
+	var vehicle_files: Array[String] = []
+	for cat in ["car", "truck", "bus"]:
+		vehicle_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(8, vehicle_files.size())):
+		var spot := _v7_spot_in("city", rng)
+		_v7_place(vehicle_files[i], spot, 2.0, rng.randf_range(0.0, 360.0), 7.0, true)
+	# Farm vehicles: tractors in the fields.
+	var tractor_files: Array[String] = _v7_glb_files("tractor")
+	for i in range(mini(3, tractor_files.size())):
+		var spot := _v7_spot_in("farm", rng)
+		_v7_place(tractor_files[i], spot, 3.0, rng.randf_range(0.0, 360.0), 7.0, true)
+	# Construction crane near the industrial zone (static prop).
+	var crane_files: Array[String] = _v7_glb_files("crane")
+	for i in range(mini(2, crane_files.size())):
+		var spot := _v7_spot_in("anywhere", rng)
+		_v7_place(crane_files[i], spot, 12.0, rng.randf_range(0.0, 360.0), 9.0, false)
+	# Fountain in the park, lifeguard + surfboards on the beach.
+	for path in _v7_glb_files("fountain"):
+		_v7_place(path, _v7_spot_in("park", rng), 3.0, 0.0, 7.0, false)
+	for path in _v7_glb_files("lifeguard"):
+		_v7_place(path, _v7_spot_in("beach", rng), 3.5, rng.randf_range(0.0, 360.0), 7.0, false)
+	for path in _v7_glb_files("surfboard"):
+		_v7_place(path, _v7_spot_in("beach", rng), 2.0, rng.randf_range(0.0, 360.0), 7.0, false)
+	# Market/park extras: food, fruit, apple, mango, fence, bridge, market.
+	var extra_files: Array[String] = []
+	for cat in ["food", "fruit", "apple", "mango", "fence", "bridge", "market"]:
+		extra_files.append_array(_v7_glb_files(cat))
+	for i in range(mini(12, extra_files.size() * 2)):
+		if extra_files.is_empty():
+			break
+		var path: String = extra_files[i % extra_files.size()]
+		var spot := _v7_spot_in(["market", "park", "farm"][i % 3], rng)
+		_v7_place(path, spot, rng.randf_range(0.8, 3.0), rng.randf_range(0.0, 360.0), 7.0, false)
+	print("[V7] assets placed: %d distinct Poly Pizza models" % v7_models_placed)
