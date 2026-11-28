@@ -5,8 +5,12 @@ Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v10) a
 
 ## v10 — debug + release APKs (2026-11-28, airport + island + plane + skybox + smart map)
 
-- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46101011204
-  (commit `237ef89`, branch `main`; push-triggered; success in 3m8s, first try — no retries needed)
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46105566286
+  (commit `f330fc1`, branch `main`; push-triggered; success in ~3m, first try — no retries needed)
+  - This run **supersedes run 46101011204** (commit `237ef89`, also
+    success, same sizes): the earlier APKs did NOT include the FullMap
+    size fix found by the screenshot tour. The local copies below are
+    from run 46105566286, which includes it.
 - **Artifacts (needs GitHub login to download, on the run page → Artifacts):**
   - `rakibul-open-world-android-debug` — `rakibul-open-world-debug.apk`, **297 MB** (296,972,491 bytes, 283.2 MiB)
   - `rakibul-open-world-android-release` — `rakibul-open-world-release.apk`, **296 MB** (295,608,568 bytes, 281.9 MiB)
