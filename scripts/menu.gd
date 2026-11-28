@@ -211,7 +211,7 @@ func _build_pause() -> void:
 	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	vb.add_child(title)
 	var resume_btn := _make_button("Resume")
-	resume_btn.pressed.connect(func(): get_tree().current_scene.toggle_pause())
+	resume_btn.pressed.connect(func(): get_tree().current_scene.resume_game())
 	vb.add_child(resume_btn)
 	var settings_btn := _make_button("Settings")
 	settings_btn.pressed.connect(func(): show_settings("pause"))

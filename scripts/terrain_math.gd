@@ -65,6 +65,16 @@ const RIVER_C := Vector2(-150.0, -700.0) # = LAKE_CENTER
 const MELA_Z := -150.0
 const MELA_X0 := -50.0
 const MELA_X1 := 650.0
+# v10 Stream A: main airport + island (east sea).
+const AIRPORT_CENTER := Vector2(900.0, 1400.0)
+const AIRPORT_RADIUS := 340.0
+const AIRPORT_HEIGHT := 0.4
+const ISLAND_CENTER := Vector2(2600.0, -100.0)
+const ISLAND_RADIUS := 420.0
+const ISLAND_STRETCH_X := 1.15
+# Island runway footprint (flattened to ISLAND_RUNWAY_HEIGHT).
+const ISLAND_RUNWAY_RECT := Rect2(2400.0, -120.0, 400.0, 40.0)
+const ISLAND_RUNWAY_HEIGHT := 3.0
 
 static var _noise: FastNoiseLite = null
 
@@ -143,7 +153,49 @@ static func height_at(x: float, z: float) -> float:
 	var dl := Vector2(x, z).distance_to(LAKE_CENTER)
 	var lake_mask := 1.0 - smoothstep(LAKE_RADIUS * 0.45, LAKE_RADIUS, dl)
 	h = lerpf(h, -4.0, lake_mask)
+	# v10: flatten the main airport (city-flatten pattern: fully flat
+	# inside the radius, 70 m blend outside it).
+	var da := Vector2(x, z).distance_to(AIRPORT_CENTER)
+	h = lerpf(AIRPORT_HEIGHT, h, clampf((da - AIRPORT_RADIUS) / 70.0, 0.0, 1.0))
+	# v10: island override (the beach/sea flatten above would otherwise
+	# bury the island, since it sits at x > 1780).
+	var di := island_dist(x, z)
+	if di < ISLAND_RADIUS:
+		var t := clampf(di / ISLAND_RADIUS, 0.0, 1.0)
+		var island_h := lerpf(4.5, 0.6, smoothstep(0.0, 1.0, t))
+		# Beach factor: 1 on land (inside ~75% of the radius), 0 at the
+		# rim, so the island rises out of the -5 m sea floor.
+		var beach := 1.0 - smoothstep(0.75, 1.0, t)
+		h = lerpf(-5.0, island_h, beach)
+	# v10: flatten the island runway strip to a constant height — AFTER
+	# the island override, or the island dome (4.5 m at the centre)
+	# would leave the runway sloped.
+	if ISLAND_RUNWAY_RECT.has_point(Vector2(x, z)):
+		h = ISLAND_RUNWAY_HEIGHT
+	else:
+		var rx := maxf(ISLAND_RUNWAY_RECT.position.x - x, 0.0) + maxf(x - ISLAND_RUNWAY_RECT.end.x, 0.0)
+		var rz := maxf(ISLAND_RUNWAY_RECT.position.y - z, 0.0) + maxf(z - ISLAND_RUNWAY_RECT.end.y, 0.0)
+		var rd := Vector2(rx, rz).length()
+		if rd < 40.0:
+			h = lerpf(ISLAND_RUNWAY_HEIGHT, h, clampf(rd / 40.0, 0.0, 1.0))
 	return h
+
+
+## v10: elliptical distance to the island centre (egg-shaped: stretched
+## 1.15x on the x axis). 0 at the centre, ISLAND_RADIUS at the rim.
+static func island_dist(x: float, z: float) -> float:
+	var dx := (x - ISLAND_CENTER.x) / ISLAND_STRETCH_X
+	var dz := z - ISLAND_CENTER.y
+	return Vector2(dx, dz).length()
+
+
+static func is_in_island(x: float, z: float) -> bool:
+	return island_dist(x, z) < ISLAND_RADIUS
+
+
+static func is_island_beach(x: float, z: float) -> bool:
+	var d := island_dist(x, z)
+	return d >= 300.0 and d < ISLAND_RADIUS
 
 
 static func _seg_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
@@ -318,6 +370,8 @@ static func road_segments() -> Array:
 	# v5: highway spur to the second town + industrial spur.
 	segs.append([Vector2(1500, 1100), Vector2(1320, 1100), 9.0])
 	segs.append([Vector2(1150, -1500), Vector2(1150, -1390), 9.0])
+	# v10: airport spur — ring road (z=1500) to the airport (900,1400).
+	segs.append([Vector2(900, 1500), Vector2(900, 1400), 8.0])
 	return segs
 
 

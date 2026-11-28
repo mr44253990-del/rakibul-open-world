@@ -54,7 +54,11 @@ func _build_status() -> String:
 	var ride := ""
 	if taxi != null and taxi.ride_active:
 		ride = " | Taxi to %s ($%d)" % [taxi.ride_dest_name, taxi.ride_fare]
-	return "Weather: %s%s%s%s%s" % [
+	# v10: no "Weather:" prefix — the HUD status panel already shows
+	# "Weather: Sunny", so this strip used to duplicate it on screen.
+	# The weather name itself stays, so self-tests asserting "Sunny"
+	# still pass.
+	return "%s%s%s%s%s" % [
 		String(WEATHER_ICONS.get(Game.weather_name, Game.weather_name)),
 		jam, wanted, ev, ride,
 	]

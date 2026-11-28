@@ -34,6 +34,8 @@ var _v8_placed_files: Dictionary = {}
 var v8_vegetation: V8Vegetation = null
 # v9: dense procedural grass blade system (see scripts/grass_system.gd).
 var grass_system: GrassSystem = null
+# v10 Stream A: airport + island + lighthouse (see scripts/airport_system.gd).
+var airport_system: AirportSystem = null
 var v8_trees_placed: int = 0
 var v8_buildings_placed: int = 0
 # v8: label -> Vector3 screenshot targets (orchard/buildings/mountain/river/park).
@@ -105,6 +107,16 @@ func build() -> void:
 	# v9: dense grass blade system — the fix for the empty-field look.
 	grass_system = GrassSystem.new()
 	grass_system.build(self)
+	# v10 Stream A: airport + island structures (own node, own _process
+	# for the lighthouse beam / night lights).
+	airport_system = AirportSystem.new()
+	airport_system.name = "AirportSystem"
+	add_child(airport_system)
+	airport_system.build(self)
+	# v10 Stream A: island terrain patch (the main 4 km terrain only
+	# spans x -2000..2000, so the island at x 2140..3060 needs its own
+	# mesh + collision, sampled from TerrainMath.height_at()).
+	_build_island_terrain()
 
 
 # ---------------------------------------------------------------- textures
@@ -238,6 +250,66 @@ static func _grass_terrain_texture() -> Texture2D:
 	return _grass_tex
 
 
+# v10 Stream A: island terrain patch. The main terrain spans only
+# x -2000..2000, so the island (x 2117..3083, z -520..320) gets its own
+# SurfaceTool mesh + StaticBody3D collision, sampled from the same
+# TerrainMath.height_at() so visuals and physics agree. Patch range
+# x 2100..3100 (spec range 2140..3060 extended 40 m west so the full
+# elliptical beach rim is meshed — the ellipse reaches x=2117).
+func _build_island_terrain() -> void:
+	var x0 := 2100.0
+	var x1 := 3100.0
+	var z0 := -560.0
+	var z1 := 360.0
+	var step := 20.0
+	var nx := int((x1 - x0) / step)
+	var nz := int((z1 - z0) / step)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verts: Array[Vector3] = []
+	var colors: Array[Color] = []
+	var uvs: Array[Vector2] = []
+	for gz in range(nz + 1):
+		for gx in range(nx + 1):
+			var x := x0 + gx * step
+			var z := z0 + gz * step
+			var y := TerrainMath.height_at(x, z)
+			verts.append(Vector3(x, y, z))
+			colors.append(_ground_tint(x, z, y))
+			uvs.append(Vector2(x, z) / 6.0)
+	var idx := func(gx: int, gz: int) -> int:
+		return gz * (nx + 1) + gx
+	for gz in range(nz):
+		for gx in range(nx):
+			var a: int = idx.call(gx, gz)
+			var b: int = idx.call(gx + 1, gz)
+			var c: int = idx.call(gx + 1, gz + 1)
+			var d: int = idx.call(gx, gz + 1)
+			for tri in [[a, b, c], [a, c, d]]:
+				for vi in tri:
+					st.set_color(colors[vi])
+					st.set_uv(uvs[vi])
+					st.add_vertex(verts[vi])
+	st.generate_normals()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = "IslandTerrain"
+	mi.mesh = mesh
+	var terrain_shader := load("res://shaders/terrain.gdshader") as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = terrain_shader
+	mat.set_shader_parameter("albedo_tex", _grass_terrain_texture())
+	mi.material_override = mat
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.name = "IslandTerrainBody"
+	var col := CollisionShape3D.new()
+	col.shape = mesh.create_trimesh_shape()
+	body.add_child(col)
+	add_child(body)
+	print("[World] island terrain patch: %d x %d verts" % [nx + 1, nz + 1])
+
+
 func _ground_tint(x: float, z: float, y: float) -> Color:
 	var n := TerrainMath._get_noise()
 	var v := n.get_noise_2d(x * 0.15 + 9.0, z * 0.15 - 3.0) * 0.5 + 0.5
@@ -251,6 +323,12 @@ func _ground_tint(x: float, z: float, y: float) -> Color:
 	grass = grass.lerp(Color(0.34, 0.52, 0.24), clampf(0.55 - v2, 0.0, 0.45))
 	grass = grass.lerp(Color(0.62, 0.74, 0.42), clampf(v2 - 0.62, 0.0, 0.35))
 	# v3 biomes first (they override jungle/city tints at the edges).
+	# v10: island check BEFORE is_in_sea — the island sits at x > 1780
+	# (sea), but its land is grass and its rim is sand, not sea floor.
+	if TerrainMath.is_in_island(x, z):
+		if TerrainMath.is_island_beach(x, z):
+			return Color(0.9, 0.82, 0.55) # island beach sand
+		return grass
 	if TerrainMath.is_in_sea(x, z):
 		return Color(0.55, 0.5, 0.35) # sea floor sand
 	if TerrainMath.is_in_beach(x, z):
@@ -2379,12 +2457,14 @@ func _build_water() -> void:
 	var sea := MeshInstance3D.new()
 	sea.name = "SeaWater"
 	var splane := PlaneMesh.new()
-	splane.size = Vector2(560.0, 4000.0)
-	splane.subdivide_width = 24
+	# v10: widened 560 -> 1700 m and re-centred (1900,0) -> (2400,0) so
+	# the sea covers the island (x 2117..3083). Foam strip stays put.
+	splane.size = Vector2(1700.0, 4000.0)
+	splane.subdivide_width = 48
 	splane.subdivide_depth = 96
 	sea.mesh = splane
 	sea.material_override = sea_mat
-	sea.position = Vector3(1900.0, TerrainMath.WATER_LEVEL, 0.0)
+	sea.position = Vector3(2400.0, TerrainMath.WATER_LEVEL, 0.0)
 	add_child(sea)
 	var foam_mat := StandardMaterial3D.new()
 	foam_mat.albedo_color = Color(1, 1, 1, 0.55)

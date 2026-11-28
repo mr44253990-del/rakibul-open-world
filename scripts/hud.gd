@@ -147,6 +147,18 @@ class FullMap:
 	var map_view: MapView
 	var dist_label: Label
 	var zoom: float = 1.0
+	var scale_bar: ColorRect
+	var scale_label: Label
+	var compass_label: Label
+	var legend_panel: PanelContainer
+	var mission_card: PanelContainer
+	var mission_card_title: Label
+	var mission_card_dist: Label
+	var on_menu_pressed: Callable = Callable() # v10: set by HUD (open Quick Menu)
+	var _dragging: bool = false
+	var _drag_start: Vector2 = Vector2.ZERO
+	var _drag_moved: float = 0.0
+	var _pan_start: Vector2 = Vector2.ZERO
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -161,25 +173,125 @@ class FullMap:
 		map_view.show_labels = true
 		add_child(map_view)
 		var title := Label.new()
-		title.text = "MAP — click to place a marker"
+		title.text = "MAP — RAKIBUL CITY"
 		title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		title.position = Vector2(-250, 10)
 		title.size = Vector2(500, 36)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.add_theme_font_size_override("font_size", 24)
 		add_child(title)
+		var subtitle := Label.new()
+		subtitle.text = "Tap map to place a marker  •  Drag to pan  •  +/- to zoom"
+		subtitle.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		subtitle.position = Vector2(-250, 44)
+		subtitle.size = Vector2(500, 24)
+		subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		subtitle.add_theme_font_size_override("font_size", 15)
+		subtitle.add_theme_color_override("font_color", Color(0.8, 0.85, 0.95))
+		add_child(subtitle)
 		dist_label = Label.new()
 		dist_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		dist_label.position = Vector2(-250, 48)
+		dist_label.position = Vector2(-250, 68)
 		dist_label.size = Vector2(500, 30)
 		dist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dist_label.add_theme_font_size_override("font_size", 20)
 		dist_label.add_theme_color_override("font_color", Color(1, 0.6, 0.4))
 		add_child(dist_label)
+		# v10: mission card (top-left) — mission + distance + walk ETA.
+		mission_card = PanelContainer.new()
+		mission_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		mission_card.position = Vector2(12, 96)
+		mission_card.custom_minimum_size = Vector2(300, 0)
+		mission_card.add_theme_stylebox_override("panel", UITheme.panel_style(12, 0.85))
+		add_child(mission_card)
+		var mv := VBoxContainer.new()
+		mv.add_theme_constant_override("separation", 2)
+		mission_card.add_child(mv)
+		mission_card_title = Label.new()
+		mission_card_title.text = "MISSION"
+		mission_card_title.add_theme_font_size_override("font_size", 18)
+		mission_card_title.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
+		mv.add_child(mission_card_title)
+		mission_card_dist = Label.new()
+		mission_card_dist.text = ""
+		mission_card_dist.add_theme_font_size_override("font_size", 16)
+		mission_card_dist.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+		mv.add_child(mission_card_dist)
+		# v10: north compass (top-right, above the side buttons).
+		compass_label = Label.new()
+		compass_label.text = "N ↑"
+		compass_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		compass_label.position = Vector2(-72, 96)
+		compass_label.size = Vector2(60, 44)
+		compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		compass_label.add_theme_font_size_override("font_size", 24)
+		compass_label.add_theme_color_override("font_color", Color(1, 1, 1))
+		add_child(compass_label)
+		# v10: side buttons (reference: Layers / Legend / Quests / Menu).
+		_add_side_button("Layers", Vector2(-172, 150), func():
+			map_view.show_labels = not map_view.show_labels)
+		_add_side_button("Legend", Vector2(-172, 208), func():
+			legend_panel.visible = not legend_panel.visible)
+		_add_side_button("Quests", Vector2(-172, 266), func():
+			mission_card.visible = not mission_card.visible)
+		_add_side_button("Menu", Vector2(-172, 324), func():
+			hide_map()
+			if on_menu_pressed.is_valid():
+				on_menu_pressed.call())
+		# v10: legend panel (hidden by default; toggled by Legend).
+		legend_panel = PanelContainer.new()
+		legend_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		legend_panel.position = Vector2(-196, 378)
+		legend_panel.custom_minimum_size = Vector2(184, 0)
+		legend_panel.add_theme_stylebox_override("panel", UITheme.panel_style(10, 0.88))
+		legend_panel.visible = false
+		add_child(legend_panel)
+		var lv := VBoxContainer.new()
+		lv.add_theme_constant_override("separation", 2)
+		legend_panel.add_child(lv)
+		var lt := Label.new()
+		lt.text = "LEGEND"
+		lt.add_theme_font_size_override("font_size", 16)
+		lt.add_theme_color_override("font_color", Color(1, 0.85, 0.2))
+		lv.add_child(lt)
+		for k in MapView.labelled_kinds():
+			var st := MapView.poi_style(k)
+			var row := Label.new()
+			row.text = "%s  %s" % [String(st["letter"]), k.capitalize()]
+			row.add_theme_font_size_override("font_size", 15)
+			lv.add_child(row)
+		var extra := Label.new()
+		extra.text = "◆  Mission\n●  Marker (red pin)\n▲  YOU"
+		extra.add_theme_font_size_override("font_size", 15)
+		lv.add_child(extra)
+		# v10: scale bar (bottom-left; width = 500 m at current zoom).
+		scale_label = Label.new()
+		scale_label.text = "500 m"
+		scale_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		scale_label.position = Vector2(16, -64)
+		scale_label.size = Vector2(120, 24)
+		scale_label.add_theme_font_size_override("font_size", 16)
+		add_child(scale_label)
+		scale_bar = ColorRect.new()
+		scale_bar.color = Color(1, 1, 1, 0.9)
+		scale_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		scale_bar.position = Vector2(16, -36)
+		scale_bar.size = Vector2(100, 6)
+		add_child(scale_bar)
 		_add_map_button("+", Vector2(-190, -70), func(): zoom = clampf(zoom * 1.5, 1.0, 6.0), 64)
 		_add_map_button("-", Vector2(-120, -70), func(): zoom = clampf(zoom / 1.5, 1.0, 6.0), 64)
 		_add_map_button("Clear marker", Vector2(-40, -70), func(): Game.clear_marker(), 170)
 		_add_map_button("Close (Esc)", Vector2(140, -70), func(): hide_map(), 130)
+
+	func _add_side_button(text: String, pos: Vector2, on_press: Callable) -> void:
+		var b := Button.new()
+		b.text = text
+		b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		b.position = pos
+		b.size = Vector2(160, 48)
+		b.add_theme_font_size_override("font_size", 17)
+		b.pressed.connect(on_press)
+		add_child(b)
 
 	func _add_map_button(text: String, pos: Vector2, on_press: Callable, width: float = 110.0) -> void:
 		var b := Button.new()
@@ -193,11 +305,14 @@ class FullMap:
 
 	func show_map() -> void:
 		visible = true
+		zoom = 1.0
+		map_view.reset_pan()
 		_layout()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	func hide_map() -> void:
 		visible = false
+		_dragging = false
 		if not Game.in_menu and not Game.paused and not DisplayServer.is_touchscreen_available():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -207,21 +322,64 @@ class FullMap:
 		map_view.size = Vector2(s, s)
 		map_view.zoom = zoom
 
+	## v10: metres shown per map pixel at the current zoom.
+	func _map_scale() -> float:
+		return (map_view.size.x * 0.5 / TerrainMath.HALF) * zoom
+
+	## v10: tap = place/move marker; drag = pan (zoomed-in only in
+	## effect — at zoom 1 the pan is clamped so the map can't be lost).
+	## A press alone never places a marker: only a release that barely
+	## moved counts as a tap, so a pan drag never drops a stray marker.
 	func _gui_input(event: InputEvent) -> void:
 		if not visible:
 			return
-		var clicked := false
-		var pos := Vector2.ZERO
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			clicked = true
-			pos = event.position
-		elif event is InputEventScreenTouch and event.pressed:
-			clicked = true
-			pos = event.position
-		if clicked and map_view.get_global_rect().has_point(pos):
-			var local := pos - map_view.global_position
-			var w := map_view.map_to_world(local)
-			Game.set_marker(Vector3(w.x, 0, w.y))
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_dragging = true
+				_drag_start = event.position
+				_drag_moved = 0.0
+				_pan_start = map_view.pan_offset
+			else:
+				if _dragging and _drag_moved < 12.0 and map_view.get_global_rect().has_point(event.position):
+					var local: Vector2 = event.position - map_view.global_position
+					var w := map_view.map_to_world(local)
+					Game.set_marker(Vector3(w.x, 0, w.y))
+				_dragging = false
+		elif event is InputEventScreenTouch:
+			if event.pressed:
+				_dragging = true
+				_drag_start = event.position
+				_drag_moved = 0.0
+				_pan_start = map_view.pan_offset
+			else:
+				if _dragging and _drag_moved < 12.0 and map_view.get_global_rect().has_point(event.position):
+					var local2: Vector2 = event.position - map_view.global_position
+					var w2 := map_view.map_to_world(local2)
+					Game.set_marker(Vector3(w2.x, 0, w2.y))
+				_dragging = false
+		elif event is InputEventMouseMotion and _dragging:
+			_drag_moved += event.relative.length()
+			# Pan from the total drag offset (not per-event relative).
+			var total: Vector2 = event.position - _drag_start
+			map_view.pan_offset = (_pan_start - total / maxf(_map_scale(), 0.001)).limit_length(1500.0)
+		elif event is InputEventScreenDrag and _dragging:
+			_drag_moved += event.relative.length()
+			var total2: Vector2 = event.position - _drag_start
+			map_view.pan_offset = (_pan_start - total2 / maxf(_map_scale(), 0.001)).limit_length(1500.0)
+
+	## v10: mission card + scale bar, refreshed while the map is open.
+	## Walk ETA assumes ~5 km/h on foot (83 m/min).
+	func update_mission_card() -> void:
+		if mission_card_title == null:
+			return
+		var head := Game.mission_text.split("\n")[0] if not Game.mission_text.is_empty() else "No active mission"
+		mission_card_title.text = head
+		if Game.mission_text.is_empty():
+			mission_card_dist.text = ""
+		else:
+			var d := int(Game.mission_distance)
+			var eta := int(ceil(d / 83.0))
+			mission_card_dist.text = "%d m  •  ETA ~%d min (walk)" % [d, maxi(eta, 1)]
 
 	func _process(_delta: float) -> void:
 		if not visible:
@@ -230,7 +388,10 @@ class FullMap:
 		if Game.marker_active:
 			dist_label.text = "Marker: %d metres" % int(Game.marker_distance)
 		else:
-			dist_label.text = "No marker — click the map"
+			dist_label.text = "No marker — tap the map"
+		if scale_bar != null:
+			scale_bar.size.x = clampf(500.0 * _map_scale(), 20.0, map_view.size.x * 0.9)
+		update_mission_card()
 
 
 func _ready() -> void:
@@ -259,6 +420,7 @@ func _ready() -> void:
 	_build_phone_panel()
 	_build_quick_menu()
 	full_map = FullMap.new()
+	full_map.on_menu_pressed = func(): toggle_quick_menu()
 	ui_root.add_child(full_map)
 	Game.toast_changed.connect(_on_toast)
 	Game.mission_changed.connect(_on_mission)
@@ -423,7 +585,11 @@ func _build_top_left() -> void:
 	# It now lives inside the status VBox.
 	weather_label = _make_label(sv, "Weather: Sunny", 17)
 	weather_label.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
-	ui_root.add_child(weather_label)
+	# v10 fix: the old code did ui_root.add_child(weather_label) here,
+	# which REPARENTED the label out of the status VBox to (0,0) on the
+	# root — overlapping the avatar — while the v6 HUD strip also prints
+	# "Weather: ..." (see BUTTON-AUDIT-V10.md). One weather label only:
+	# this one, inside the status panel.
 
 
 # ------------------------------------------------------------------ mission pill
@@ -448,7 +614,7 @@ func _build_mission_banner() -> void:
 	mission_dist.add_theme_color_override("font_color", Color(1.0, 0.4, 0.8))
 	var collapse := Button.new()
 	collapse.text = "–"
-	collapse.custom_minimum_size = Vector2(28, 28)
+	collapse.custom_minimum_size = Vector2(44, 44) # v10: was 28 px, below the 44 px touch minimum
 	UITheme.apply_button(collapse, 16, Color(1, 1, 1, 0.12), 8)
 	collapse.pressed.connect(func():
 		mission_collapsed = not mission_collapsed
@@ -489,12 +655,12 @@ func _build_minimap() -> void:
 	# Anchors are set directly (no set_anchors_preset after parenting:
 	# that call re-bases the offsets); positions go through offsets in
 	# _layout_minimap_buttons().
-	var zoom_out := _icon_button(ui_root, "minus", "", Vector2(0, 0), Vector2(40, 40),
+	var zoom_out := _icon_button(ui_root, "minus", "", Vector2(0, 0), Vector2(48, 48),
 		Color(0.05, 0.1, 0.2, 0.8), Color(1, 1, 1, 0.4), 14,
 		func(): minimap.zoom = clampf(minimap.zoom / 1.6, 1.0, 6.0))
 	zoom_out.anchor_left = 1.0
 	zoom_out.anchor_right = 1.0
-	var zoom_in := _icon_button(ui_root, "plus", "", Vector2(0, 0), Vector2(40, 40),
+	var zoom_in := _icon_button(ui_root, "plus", "", Vector2(0, 0), Vector2(48, 48),
 		Color(0.05, 0.1, 0.2, 0.8), Color(1, 1, 1, 0.4), 14,
 		func(): minimap.zoom = clampf(minimap.zoom * 1.6, 1.0, 6.0))
 	zoom_in.anchor_left = 1.0
@@ -538,16 +704,16 @@ func _layout_minimap() -> void:
 
 
 func _layout_minimap_buttons(zoom_out: Control, zoom_in: Control) -> void:
-	if zoom_out:
+	if zoom_out: # v10: 48 px buttons (was 40 px, below touch minimum)
 		zoom_out.offset_left = -_minimap_d - 12
-		zoom_out.offset_top = 12 + _minimap_d - 20
-		zoom_out.offset_right = -_minimap_d + 28
-		zoom_out.offset_bottom = 12 + _minimap_d + 20
+		zoom_out.offset_top = 12 + _minimap_d - 24
+		zoom_out.offset_right = -_minimap_d + 36
+		zoom_out.offset_bottom = 12 + _minimap_d + 24
 	if zoom_in:
-		zoom_in.offset_left = -52
-		zoom_in.offset_top = 12 + _minimap_d - 20
+		zoom_in.offset_left = -60
+		zoom_in.offset_top = 12 + _minimap_d - 24
 		zoom_in.offset_right = -12
-		zoom_in.offset_bottom = 12 + _minimap_d + 20
+		zoom_in.offset_bottom = 12 + _minimap_d + 24
 
 
 func _layout_quick_menu_button() -> void:
@@ -1173,9 +1339,27 @@ func _refresh_pois() -> void:
 	var list: Array = []
 	for it in world.interactables:
 		var kind := String(it["kind"])
-		if kind in ["atm", "bank", "shop", "gunshop", "hospital"]:
+		if kind in ["atm", "bank", "shop", "gunshop", "hospital", "police", "gas", "airport", "island"]:
 			list.append({"pos": it["pos"], "kind": kind, "label": String(it.get("name", kind))})
 	list.append({"pos": Vector3(30, 0, 25), "kind": "garage", "label": "Garage"})
+	# v10: airport / island airport (spec coords from the v10 brief).
+	# These come from the WORLD when world_builder registers them as
+	# interactables (see main.gd wiring note in BUTTON-AUDIT-V10.md);
+	# until then the spec coords below are the fallback so the map
+	# already shows them. NOTE: island (2600,-100) lies outside the
+	# 4 km map (HALF = 2000, sea starts x = 1780) — it only renders at
+	# the east map edge / when panned; the world needs a real island
+	# airport asset there, or the coord moved inside the map.
+	var kinds: Array = []
+	for p in list:
+		kinds.append(String(p["kind"]))
+	if not kinds.has("airport"):
+		list.append({"pos": Vector3(900, TerrainMath.height_at(900, 1400), 1400), "kind": "airport", "label": "Airport"})
+	if not kinds.has("island"):
+		list.append({"pos": Vector3(2600, 0, -100), "kind": "island", "label": "Island Airport"})
+	# v10: park + farm from the same world data the map already draws.
+	list.append({"pos": Vector3(330, 0, 330), "kind": "park", "label": "Park"})
+	list.append({"pos": Vector3(TerrainMath.FARM_CENTER.x, 0, TerrainMath.FARM_CENTER.y), "kind": "farm", "label": "Farm"})
 	minimap.pois = list
 
 
@@ -1219,7 +1403,10 @@ func _process(delta: float) -> void:
 		speed_label.text = "%d km/h" % int(Game.speed_kmh)
 		vehicle_info_label.text = "Gear %s   Fuel %d%%   Condition %d%%" % [Game.gear, int(Game.fuel), int(Game.vehicle_condition)]
 	var armed := Game.has_any_weapon() and not Game.current_weapon.is_empty()
-	gun_label.visible = armed and not driving
+	# v10: gun_label duplicated ammo_label (same weapon + ammo text,
+	# 40 px apart, both visible when armed). ammo_label is the single
+	# source now; gun_label stays hidden.
+	gun_label.visible = false
 	if armed:
 		var w: Dictionary = Game.weapons[Game.current_weapon]
 		gun_label.text = "%s — %d ammo" % [String(Game.WEAPON_DEFS[Game.current_weapon]["name"]), int(w["mag"])]
@@ -1267,6 +1454,7 @@ func _process(delta: float) -> void:
 		full_map.map_view.player_yaw = minimap.player_yaw
 		full_map.map_view.npcs = npcs
 		full_map.map_view.cars = cars
+		full_map.map_view.pois = minimap.pois # v10: full map had no POIs synced before
 		full_map.map_view.mission_target = minimap.mission_target
 		full_map.map_view.mission_active = minimap.mission_active
 		full_map.map_view.queue_redraw()

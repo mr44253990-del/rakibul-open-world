@@ -10,6 +10,7 @@ extends Control
 
 var zoom: float = 1.0 # 1 = whole 4 km map; >1 zooms in on the player
 var show_labels: bool = false
+var labels_always: bool = false # v10: when true, POI labels draw even on the small minimap
 var player_pos: Vector3 = Vector3.ZERO
 var player_yaw: float = 0.0
 var npcs: Array = []
@@ -52,38 +53,50 @@ class MarkerOverlay:
 					draw_line(p0, p1, Color(0.3, 0.8, 1.0, 0.9), 2.5)
 			_draw_diamond(b, 8.0, Color(1.0, 0.8, 0.1))
 			draw_arc(b, 12.0, 0, TAU, 20, Color(1.0, 0.8, 0.1, 0.7), 2.0)
-		# POI markers (ATM / bank / shop / gun shop / hospital / garage).
+		# v10: GPS route player -> custom marker (dashed red), as well as
+		# the mission route above.
+		if Game.marker_active:
+			var ma := m.world_to_map(Vector2(m.player_pos.x, m.player_pos.z))
+			var mb := m.world_to_map(Vector2(Game.marker_pos.x, Game.marker_pos.z))
+			var mdist := ma.distance_to(mb)
+			var msteps := int(mdist / 10.0)
+			for i in range(msteps):
+				if i % 2 == 0:
+					var mp0 := ma.lerp(mb, float(i) / float(maxi(msteps, 1)))
+					var mp1 := ma.lerp(mb, float(i + 1) / float(maxi(msteps, 1)))
+					draw_line(mp0, mp1, Color(1.0, 0.3, 0.3, 0.9), 2.5)
+		# v10: POI markers (shared styles with MapView), clustered when
+		# zoomed out so nearby POIs merge into one "xN" badge.
+		var pts: Array = []
 		for p in m.pois:
 			var pos: Vector3 = p["pos"]
 			var mp := m.world_to_map(Vector2(pos.x, pos.z))
-			if not Rect2(Vector2.ZERO, m.size).has_point(mp):
+			if not Rect2(Vector2(-40, -40), m.size + Vector2(80, 80)).has_point(mp):
 				continue
-			var col := Color(0.3, 0.8, 1.0)
-			var letter := "?"
-			match String(p["kind"]):
-				"atm":
-					col = Color(0.3, 0.9, 0.5)
-					letter = "$"
-				"bank":
-					col = Color(0.35, 0.6, 1.0)
-					letter = "B"
-				"shop":
-					col = Color(1.0, 0.75, 0.2)
-					letter = "S"
-				"gunshop":
-					col = Color(1.0, 0.35, 0.25)
-					letter = "G"
-				"hospital":
-					col = Color(1.0, 1.0, 1.0)
-					letter = "+"
-				"garage":
-					col = Color(0.8, 0.5, 1.0)
-					letter = "P"
-			draw_circle(mp, 7.0, col)
-			draw_arc(mp, 7.0, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
-			var f := ThemeDB.fallback_font
+			pts.append({"pos": mp, "kind": String(p["kind"]),
+				"label": String(p.get("label", String(p["kind"]).capitalize()))})
+		var show_lab := m.show_labels or m.labels_always
+		var f := ThemeDB.fallback_font
+		for c in MapView.cluster_points(pts, 25.0):
+			var cp: Vector2 = c["pos"]
+			var count := int(c["count"])
+			if count > 1:
+				draw_circle(cp, 10.0, Color(0.08, 0.12, 0.2, 0.92))
+				draw_arc(cp, 10.0, 0, TAU, 20, Color(1, 1, 1, 0.8), 2.0)
+				if f:
+					draw_string(f, cp + Vector2(-7, 4), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1))
+				continue
+			var mm: Dictionary = (c["members"] as Array)[0]
+			var st := MapView.poi_style(String(mm["kind"]))
+			var col: Color = st["color"]
+			var letter: String = st["letter"]
+			draw_circle(cp, 7.0, col)
+			draw_arc(cp, 7.0, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
 			if f:
-				draw_string(f, mp + Vector2(-3.5, 4.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.9))
+				draw_string(f, cp + Vector2(-3.5, 4.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.9))
+			if show_lab and f:
+				draw_string_outline(f, cp + Vector2(-22, 22), String(mm["label"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.9))
+				draw_string(f, cp + Vector2(-22, 22), String(mm["label"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
 		# Custom marker.
 		if Game.marker_active:
 			var mp := m.world_to_map(Vector2(Game.marker_pos.x, Game.marker_pos.z))
@@ -109,6 +122,12 @@ class MarkerOverlay:
 		var right := pp - Vector2(dir.y, -dir.x) * 5.5 - dir * 5.5
 		draw_colored_polygon(PackedVector2Array([fwd, left, right]), Color(0.75, 0.2, 0.95))
 		draw_arc(pp, 13.0, 0, TAU, 20, Color(1, 1, 1, 0.65), 1.5)
+		# v10: "YOU" tag under the arrow when labels are on.
+		if m.show_labels or m.labels_always:
+			var lf := ThemeDB.fallback_font
+			if lf:
+				draw_string_outline(lf, pp + Vector2(-12, 28), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.9))
+				draw_string(lf, pp + Vector2(-12, 28), "YOU", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95))
 
 	func _draw_diamond(c: Vector2, r: float, col: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([
@@ -155,9 +174,13 @@ void fragment() {
 	// The top-down render is a pale, low-chroma wash (bright aerial
 	// grass texture + fog haze), so darken it and boost saturation for
 	// a readable satellite look: green grass, grey roads, blue water.
-	c.rgb *= 0.72;
+	// v10: stronger than before (0.72 -> 0.60, sat 1.8 -> 2.3) plus a
+	// contrast lift, because the minimap still read washed-out.
+	c.rgb *= 0.60;
+	c.rgb = (c.rgb - vec3(0.5)) * 1.3 + vec3(0.5);
+	c.rgb = clamp(c.rgb, vec3(0.0), vec3(1.0));
 	float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-	c.rgb = mix(vec3(luma), c.rgb, 1.8);
+	c.rgb = mix(vec3(luma), c.rgb, 2.3);
 	// Subtle dark ring just inside the edge.
 	float ring = smoothstep(0.94, 0.99, d);
 	c.rgb = mix(c.rgb, vec3(0.0), ring * 0.35);
@@ -225,3 +248,8 @@ func _process(delta: float) -> void:
 		_refresh_timer = refresh_interval
 		_update_camera()
 		_overlay.queue_redraw()
+
+
+## v10: same self-test as MapView (shared implementation).
+static func selftest_checks(map_view: MapView, minimap, hud = null) -> Array:
+	return MapView.selftest_checks(map_view, minimap, hud)

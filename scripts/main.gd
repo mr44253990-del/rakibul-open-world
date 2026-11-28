@@ -72,6 +72,13 @@ var tour7_step: int = -1
 var tour8_mode: bool = false
 var tour8_timer: float = 0.0
 var tour8_step: int = -1
+var tour9_mode: bool = false
+var tour9_timer: float = 0.0
+var tour9_step: int = -1
+var plane_system: PlaneSystem = null
+var v10_vegetation: V10Vegetation = null
+var _ferris_rider: bool = false
+var _ferris_parent: Node = null
 var _rain_on: bool = false
 
 
@@ -82,6 +89,7 @@ func _ready() -> void:
 	tour6_mode = "--tour6" in OS.get_cmdline_user_args()
 	tour7_mode = "--tour7" in OS.get_cmdline_user_args()
 	tour8_mode = "--tour8" in OS.get_cmdline_user_args()
+	tour9_mode = "--tour9" in OS.get_cmdline_user_args()
 	Settings.load_settings()
 	_setup_input_map()
 	var sound := SoundManager.new()
@@ -92,10 +100,18 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 	world.build()
+	# v10: airport + island airport POIs (real world data for the map).
+	world.interactables.append({"kind": "airport", "pos": Vector3(900, TerrainMath.height_at(900, 1400), 1400), "name": "Rakibul International Airport"})
+	world.interactables.append({"kind": "island", "pos": Vector3(2600, TerrainMath.height_at(2600, -100), -100), "name": "Island Airport"})
 	day_night = DayNight.new()
 	day_night.name = "DayNight"
 	add_child(day_night)
 	day_night.build(world)
+	# v10: extra trees/props/lamps (Stream B).
+	v10_vegetation = V10Vegetation.new()
+	v10_vegetation.name = "V10Vegetation"
+	add_child(v10_vegetation)
+	v10_vegetation.build(world)
 	# Player.
 	player = Player.new()
 	player.name = "Player"
@@ -243,6 +259,11 @@ func _ready() -> void:
 	taxi_system.name = "TaxiSystem"
 	add_child(taxi_system)
 	taxi_system.build(taxi_car, player)
+	# v10: planes + ferry (Stream A).
+	plane_system = PlaneSystem.new()
+	plane_system.name = "PlaneSystem"
+	add_child(plane_system)
+	plane_system.build(player)
 	v6_hud = V6HUD.new()
 	v6_hud.name = "V6HUD"
 	add_child(v6_hud)
@@ -349,7 +370,7 @@ func _on_play_requested(continue_game: bool) -> void:
 		hud.bind(player, cars, npcs, missions)
 		Game.show_toast("Save loaded — welcome back!")
 	else:
-		Game.show_toast("Welcome to Rakibul Open World v9! Start your mission.")
+		Game.show_toast("Welcome to Rakibul Open World v10! Start your mission.")
 	apply_settings()
 
 
@@ -462,6 +483,38 @@ func _update_third_person_camera() -> void:
 		desired = head_pos + (desired - head_pos).normalized() * maxf(head_pos.distance_to(hit) - 0.4, 0.8)
 	third_cam.global_position = third_cam.global_position.lerp(desired, 0.25)
 	third_cam.look_at(head_pos + -back * 2.0, Vector3.UP)
+
+
+func _update_carrier_camera() -> void:
+	# v10: while riding the plane / ferry / ferris wheel the player is
+	# parented to the carrier (active=false), so the normal third-person
+	# follow returns early — chase the carrier from behind instead.
+	var follow_pos := Vector3.ZERO
+	var follow_target := Vector3.ZERO
+	var active := false
+	if plane_system and plane_system.is_player_aboard():
+		follow_pos = plane_system.plane_position()
+		follow_target = follow_pos
+		active = true
+	elif plane_system and plane_system.is_player_on_ferry():
+		follow_pos = plane_system.ferry_position()
+		follow_target = follow_pos
+		active = true
+	elif _ferris_rider:
+		follow_pos = player.global_position
+		follow_target = follow_pos
+		active = true
+	if not active or third_cam == null:
+		return
+	var pcam := player.get_node("Head/Camera3D") as Camera3D
+	if pcam:
+		pcam.current = false
+	third_cam.current = true
+	if player_body:
+		player_body.visible = true
+	var desired := follow_pos + Vector3(16, 7, 16)
+	third_cam.global_position = third_cam.global_position.lerp(desired, 0.08)
+	third_cam.look_at(follow_target, Vector3.UP)
 
 
 func save_and_show_menu() -> void:
@@ -757,6 +810,12 @@ func _process(delta: float) -> void:
 			tour_capture_timer -= delta
 			if tour_capture_timer <= 0.0:
 				_capture_viewport(tour_capture_name)
+	if tour9_mode:
+		_run_tour9(delta)
+		if tour_capture_timer > 0.0:
+			tour_capture_timer -= delta
+			if tour_capture_timer <= 0.0:
+				_capture_viewport(tour_capture_name)
 	if uitour_mode:
 		_run_uitour(delta)
 		if tour_capture_timer > 0.0:
@@ -769,6 +828,8 @@ func _process(delta: float) -> void:
 		return
 	# v4-UI: third-person camera follow.
 	_update_third_person_camera()
+	# v10: camera follows the plane / ferry / ferris cabin while riding.
+	_update_carrier_camera()
 	# v4-UI touch buttons consumed here: horn, camera switch, reload.
 	if Game.joy_horn_pressed:
 		Game.joy_horn_pressed = false
@@ -936,6 +997,11 @@ func _update_context() -> void:
 		_context_kind = ""
 		hud.set_context("", "")
 		return
+	# v10: riding the plane / ferry / ferris wheel — only Exit matters.
+	if _ferris_rider or (plane_system and (plane_system.is_player_aboard() or plane_system.is_player_on_ferry())):
+		_context_kind = "exit_ride"
+		hud.set_context("exit_ride", "Exit (E)")
+		return
 	var pp := player.global_position
 	# Inside an interior: only the exit door matters.
 	if _inside_interior >= 0:
@@ -966,6 +1032,17 @@ func _update_context() -> void:
 		_context_pos = car.global_position
 		hud.set_context("car", "Drive (E)")
 		return
+	# v10: board the parked plane / docked ferry (only when close).
+	if plane_system and plane_system.is_boarding_available() and pp.distance_to(plane_system.plane_position()) < 25.0:
+		_context_kind = "plane"
+		_context_pos = plane_system.plane_position()
+		hud.set_context("plane", "Board Plane — Fly to Island (E)")
+		return
+	if plane_system and plane_system.ferry_available() and pp.distance_to(plane_system.ferry_position()) < 15.0:
+		_context_kind = "ferry"
+		_context_pos = plane_system.ferry_position()
+		hud.set_context("ferry", "Board Ferry — Sail to Island (E)")
+		return
 	if best_kind != "":
 		_context_kind = best_kind
 		_context_pos = best_pos
@@ -982,6 +1059,10 @@ func _update_context() -> void:
 				hud.set_context("house", "Enter House (E)")
 			"hospital":
 				hud.set_context("hospital", "Hospital — Heal $50 (E)")
+			"airport":
+				hud.set_context("airport", "Airport (E)")
+			"island":
+				hud.set_context("island", "Island Airport (E)")
 			"ferris":
 				hud.set_context("ferris", "Ferris Wheel")
 		return
@@ -1030,12 +1111,73 @@ func _do_context_action() -> void:
 				Game.show_toast("Gun Shop — choose a weapon on your phone.")
 		"house":
 			_enter_interior(_interior_index_for(_context_kind))
+		"airport":
+			Game.show_toast("Rakibul International Airport — board the parked plane to fly to the island!")
+		"island":
+			Game.show_toast("Island Airport — palm island in the sea. Fly or take the ferry!")
+		"plane":
+			if plane_system and plane_system.board_plane(player):
+				Game.show_toast("Boarded Rakibul Air — flying to the island!")
+			else:
+				Game.show_toast("The plane is not boarding right now.")
+		"ferry":
+			if plane_system and plane_system.ferry_board(player):
+				Game.show_toast("Boarded the ferry — sailing to the island!")
+			else:
+				Game.show_toast("The ferry is not docked right now.")
+		"exit_ride":
+			if plane_system and plane_system.is_player_aboard():
+				plane_system.alight_plane(player)
+				apply_camera_mode()
+				Game.show_toast("You got off the plane.")
+			elif plane_system and plane_system.is_player_on_ferry():
+				plane_system.ferry_alight(player)
+				apply_camera_mode()
+				Game.show_toast("You got off the ferry.")
+			elif _ferris_rider:
+				_exit_ferris()
 		"ferris":
-			Game.show_toast("The ferris wheel turns all day — ride it from the beach promenade!")
+			if _ferris_rider:
+				_exit_ferris()
+			else:
+				_ride_ferris()
 		"exit":
 			_exit_interior()
 		"swim":
-			pass
+			# v10 (button audit): was `pass` — the button did nothing.
+			# Swimming itself is automatic in water; the button now
+			# confirms how to swim instead of silently doing nothing.
+			Game.show_toast("Swimming — move with the joystick, SPACE to paddle.")
+
+
+func _ride_ferris() -> void:
+	# v10 (button audit): the Ferris Wheel button only showed a toast.
+	# Now the player actually rides Cabin0 — cabins counter-rotate to
+	# stay upright, so the rider stays level while the wheel turns.
+	var cabin := world.ferris_wheel.get_node_or_null("Cabin0") as Node3D
+	if cabin == null:
+		Game.show_toast("The ferris wheel is not ready.")
+		return
+	_ferris_parent = player.get_parent()
+	player.reparent(cabin, true)
+	player.position = Vector3.ZERO
+	player.rotation = Vector3.ZERO
+	player.active = false
+	_ferris_rider = true
+	Game.show_toast("Riding the Ferris Wheel! Press E to get off.")
+
+
+func _exit_ferris() -> void:
+	if not _ferris_rider:
+		return
+	player.reparent(_ferris_parent if _ferris_parent != null else get_tree().current_scene, true)
+	player.global_position = Vector3(1608, TerrainMath.height_at(1608, 508) + 0.5, 508)
+	player.visible = true
+	player.active = true
+	_ferris_parent = null
+	_ferris_rider = false
+	apply_camera_mode()
+	Game.show_toast("You got off the Ferris Wheel.")
 
 
 func _interior_index_for(kind: String) -> int:
@@ -1076,10 +1218,12 @@ func atm_withdraw(amount: int) -> void:
 		Game.money += amount
 		Game.record_bank("Withdraw", amount)
 		Game.show_toast("Withdrew $%d. Cash: $%d, Bank: $%d" % [amount, Game.money, Game.bank_balance])
-		hud.show_atm()
 	else:
 		Game.show_toast("Not enough money in the bank! Balance: $%d" % Game.bank_balance)
-		hud.show_atm()
+	# v10 (button audit): was hud.show_atm() — withdrawing from the Bank
+	# panel popped the ATM panel on top of it. Just refresh the text;
+	# whichever panel is open stays open.
+	hud._refresh_bank_text()
 
 
 func atm_deposit(amount: int) -> void:
@@ -1088,10 +1232,9 @@ func atm_deposit(amount: int) -> void:
 		Game.bank_balance += amount
 		Game.record_bank("Deposit", amount)
 		Game.show_toast("Deposited $%d. Cash: $%d, Bank: $%d" % [amount, Game.money, Game.bank_balance])
-		hud.show_atm()
 	else:
 		Game.show_toast("Not enough cash to deposit $%d! Cash: $%d" % [amount, Game.money])
-		hud.show_atm()
+	hud._refresh_bank_text()
 
 
 func _do_shoot() -> void:
@@ -1542,7 +1685,7 @@ func _run_selftest(delta: float) -> void:
 			_check("streaming unloads far animal chunk", streaming.unloaded_chunks > streaming.loaded_chunks)
 			_check("ferris wheel exists", world.ferris_wheel != null)
 			_check("5 interiors", world.interiors.size() == 5)
-			_check("10 interactables (incl hospital)", world.interactables.size() == 10)
+			_check("12 interactables (incl hospital, airport, island)", world.interactables.size() == 12)
 			_check("hospital interactable exists", world.interactables.any(func(it: Dictionary) -> bool: return String(it["kind"]) == "hospital"))
 			_check("loading panel exists", menu.loading_panel != null)
 			_check("context button exists", hud.context_button != null)
@@ -1702,6 +1845,23 @@ func _run_selftest(delta: float) -> void:
 				_check("v9 low preset cuts grass to ~25%", _v9_low >= maxi(1, int(float(_v9_total) * 0.20)) and _v9_low <= maxi(1, int(float(_v9_total) * 0.30)))
 				Settings.apply_preset(_v9_preset_before)
 				Settings._apply_vegetation(get_tree().current_scene)
+			# v10 checks: airport / island / plane / skybox / vegetation / map.
+			_check("v10 airport interactable", world.interactables.any(func(it: Dictionary) -> bool: return String(it["kind"]) == "airport"))
+			_check("v10 island interactable", world.interactables.any(func(it: Dictionary) -> bool: return String(it["kind"]) == "island"))
+			_check("v10 plane system exists", plane_system != null)
+			_check("v10 vegetation exists", v10_vegetation != null)
+			_check("v10 vegetation trees > 0", v10_vegetation.tree_count > 0)
+			_check("v10 vegetation spots > 1000", v10_vegetation.tree_count + v10_vegetation.grass_count > 1000)
+			for pair in PlaneSystem.selftest_checks(world, plane_system):
+				_check("v10 plane " + String(pair["label"]), bool(pair["ok"]))
+			# v10 sky checks need night: set midnight, tick once, restore.
+			Game.time_hour = 0.0
+			day_night._process(0.016)
+			for pair in V10Vegetation.selftest_checks(day_night, v10_vegetation):
+				_check("v10 sky/veg " + String(pair["label"]), bool(pair["ok"]))
+			Game.time_hour = 10.0
+			for pair in MapView.selftest_checks(hud.full_map.map_view, hud.minimap, hud):
+				_check("v10 map " + String(pair["label"]), bool(pair["ok"]))
 			selftest_stage = 1
 			selftest_timer = 0.0
 		1:
@@ -2246,4 +2406,79 @@ func _run_tour8(delta: float) -> void:
 			print("[TOUR8] v9-11 night city")
 		_:
 			print("[TOUR8] done, quitting")
+			get_tree().quit()
+
+# ------------------------------------------------------------------ v10 tour
+# Captures screenshots/v10_*.png: airport, island (high-angle), plane
+# flyover, night sky, satellite map, city, jungle, beach + ferry,
+# farm, park, river, village.
+func _run_tour9(delta: float) -> void:
+	tour9_timer += delta
+	var step := int(tour9_timer / 3.0)
+	if step == tour9_step:
+		return
+	tour9_step = step
+	tour_capture_timer = 0.7
+	tour_capture_name = "v10_%d" % step
+	match step:
+		0:
+			menu.hide_all()
+			_on_play_requested(false)
+			hud.mission_banner.visible = false
+			if v6_hud:
+				v6_hud.visible = false
+			weather.set_weather("Sunny")
+			Game.camera_mode = 0
+			apply_camera_mode()
+			# Main airport: stand west of the runway, look east down it
+			# toward the terminal + tower.
+			_set_tour_view(Vector3(700, 0, 1400), -90.0, -2.0, 10.0)
+			print("[TOUR9] v10-0 main airport runway + terminal")
+		1:
+			# Island: first-person from the island centre, looking down
+			# across the runway toward the palms + turquoise sea.
+			# (High-angle third-person camera lerps too slowly at the
+			# VM's ~1 FPS to converge before the capture.)
+			_set_tour_view(Vector3(2600, 0, -100), -90.0, 18.0, 10.0)
+			print("[TOUR9] v10-1 island airport")
+		2:
+			# Plane flyover: back to first-person, look up at the sky
+			# over the main airport and wait for the airliner to pass.
+			Game.camera_mode = 0
+			apply_camera_mode()
+			_set_tour_view(Vector3(900, 0, 1250), 0.0, -35.0, 10.0)
+			print("[TOUR9] v10-2 plane in the sky")
+		3:
+			# Night sky: look up — stars + Milky Way + moon.
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -35.0, 0.0)
+			print("[TOUR9] v10-3 night sky stars + Milky Way")
+		4:
+			# Satellite map expanded (labels + icons + scale bar).
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -2.0, 10.0)
+			hud.full_map.show_map()
+			print("[TOUR9] v10-4 satellite smart map")
+		5:
+			hud.full_map.hide_map()
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -3.0, 10.0)
+			print("[TOUR9] v10-5 city street + v10 trees")
+		6:
+			_set_tour_view(Vector3(-550, 0, -450), 45.0, -4.0, 10.0)
+			print("[TOUR9] v10-6 jungle undergrowth")
+		7:
+			_set_tour_view(Vector3(1850, 0, 300), -90.0, -4.0, 10.0)
+			print("[TOUR9] v10-7 beach + ferry dock")
+		8:
+			_set_tour_view(Vector3(-1235, 0, 210), -90.0, -5.0, 17.0)
+			print("[TOUR9] v10-8 farm meadow, golden hour")
+		9:
+			_set_tour_view(Vector3(655, 0, 700), -90.0, -4.0, 10.0)
+			print("[TOUR9] v10-9 park lawn")
+		10:
+			_set_tour_view(Vector3(300, 0, -740), 0.0, -4.0, 10.0)
+			print("[TOUR9] v10-10 river bank")
+		11:
+			_set_tour_view(Vector3(-550, 0, 390), 0.0, -4.0, 10.0)
+			print("[TOUR9] v10-11 village green")
+		_:
+			print("[TOUR9] done, quitting")
 			get_tree().quit()

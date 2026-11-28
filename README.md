@@ -1,4 +1,4 @@
-# Rakibul Open World v9 — Godot 4 Game
+# Rakibul Open World v10 — Godot 4 Game
 
 **Engine:** Godot 4.3 stable (GL Compatibility renderer)
 **Type:** First-person open-world game — **4 km x 4 km map**, day/night,
@@ -8,7 +8,48 @@ signals, car stealing, **wanted stars + police chase + roadblocks**,
 bank/ATM, gun shop, enterable interiors, glass skyline, satellite-style
 minimap, **24 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
 6 missions, **taxi rides, dynamic world events**, **199 Poly Pizza 3D models**,
-**77,995 grass blade tufts + 4,000 flowers + 1,500 ground-cover patches**.
+**77,995 grass blade tufts + 4,000 flowers + 1,500 ground-cover patches**,
+**airport + palm island + flying planes + ferry**.
+
+## What's new in v10 (2026-11-28, airport + island + plane + skybox + smart map)
+
+Assets manifest: `ASSETS-V10.md`. Remaining: `REMAINING-V10.md`.
+Button audit: `BUTTON-AUDIT-V10.md`. Image analysis: `IMAGE-ANALYSIS-V10.md`.
+
+- **Airport + island (Stream A):** main airport at (900,1400) — 520×40 m
+  runway 09/27 with markings + edge lights, glass terminal, 28 m control
+  tower, hangar, parking, fuel truck, windsock; **palm island at
+  (2600,-100)** in the sea (egg-shaped, own terrain patch + collision) with
+  a second 400 m runway, terminal hut, tower, ~70 palms, 800 grass tufts,
+  lighthouse with rotating beam, ferry docks.
+- **Planes + ferry:** procedural airliner (~30 m) + prop shuttle fly a
+  loop island ↔ main airport (cruise 200 m @ 55 m/s, gear/flap, landing);
+  **board the parked plane** to fly to the island, or **board the ferry**
+  at the beach dock to sail there. Procedural engine drone (AudioStreamPlayer3D,
+  volume by distance). **Honest note:** no real plane GLB — the Poly Pizza
+  API key is not stored anywhere (401 without it), so both planes are
+  code-built low-poly models.
+- **Skybox (Stream B):** stars 900 → 3000 (2048 texture, coloured tints),
+  **Milky Way band**, crater-textured moon, shooting stars, clouds 12 → 20,
+  richer day gradient + sunset glow.
+- **Vegetation (Stream B):** +3,146 spots — 651 trees, 2,031 grass, 162
+  flowers, 120 bushes, 132 rocks, 16 benches, 22 lamps (8 real OmniLights),
+  12 umbrellas; road violations 0.
+- **Smart satellite map (Stream C):** POI clustering (×N badge), stronger
+  contrast/saturation, **icon + label for every POI** (incl. AIRPORT and
+  ISLAND), tap-to-mark + GPS route + distance, expanded full-screen map
+  (zoom +/-, scale bar, North compass, legend, mission card, Layers /
+  Legend / Quests / Menu).
+- **Button audit (Stream C):** 77 controls audited — 69 OK, 8 fixed:
+  Weather label duplicated (reparent bug), gun/ammo duplicate, touch
+  controls below 44 px, Ferris Wheel now a real ride, Swim button now
+  answers, Bank withdraw no longer pops the ATM panel over it, Resume
+  no longer pauses a running game, v6 strip "Weather:" prefix removed.
+- **Skill used:** `godot-genre-open-world` — MultiMesh foliage, HLOD
+  visibility ranges, far-logic gate for plane sound/anim, POI density,
+  `_physics_process()` flight movement.
+- **Self-test: 344 checks ALL PASS** (was 304 in v9) — including 40 new
+  v10 checks. 12 v10 screenshots (`screenshots/v10_*.png`, `-- --tour9`).
 
 ## What's new in v9 (2026-11-28, visual / grass update)
 
