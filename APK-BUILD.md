@@ -1,7 +1,37 @@
 # APK Build — Rakibul Open World (Godot 4.3, Android)
 
-Date: 2026-11-27
-Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v8) and downloaded locally.
+Date: 2026-11-28
+Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v9) and downloaded locally.
+
+## v9 — debug + release APKs (2026-11-28, visual / grass update)
+
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46096901201
+  (commit `bac75c8`, branch `main`; push-triggered; success in 3m35s, first try — no retries needed)
+- **Artifacts (needs GitHub login to download, on the run page → Artifacts):**
+  - `rakibul-open-world-android-debug` — `rakibul-open-world-debug.apk`, **290 MB** (290,048,395 bytes, 276.6 MiB)
+  - `rakibul-open-world-android-release` — `rakibul-open-world-release.apk`, **289 MB** (288,684,472 bytes, 275.3 MiB)
+  - `rakibul-open-world-release-keystore` — `release.keystore` + `release-keystore-info.txt`
+- **Local copies:** `~/workspace/exports/apk-build/rakibul-open-world-v9/`
+  (not committed to git — `exports/` is gitignored)
+- **Verified locally:** both files are valid Android packages
+  (`AndroidManifest.xml` present, 1774 entries each, arm64-v8a only,
+  `lib/arm64-v8a/libgodot_android.so` present, `classes.dex` present);
+  debug detected as "Android package (APK)" by `file`, release as a zip
+  archive (normal for a signed APK). Both signed.
+- **Size — honest note:** v9 grew again (v8: 266/265 MB → v9: 290/289 MB).
+  The grass itself is procedural code (tiny), but the export now also
+  packs the committed `reference-images/` (3.6 MB) and the v9 screenshots
+  are excluded — the rest of the growth is re-import variance of the 199
+  GLBs + PBR textures. The release APK is still barely smaller than
+  debug: assets dominate, not build type. Real size cuts need asset work
+  (fewer/smaller GLBs, texture downscale), not a different build type.
+- **Keystore warning (unchanged from v8):** the release keystore is
+  generated fresh each CI run and uploaded as an artifact; it is NOT a
+  repo secret, so a future build with a different keystore will NOT
+  install over this one as an update. To fix: put this run's keystore
+  into repo secrets (see the workflow header comment).
+- **Landscape:** the v9 APK is built from the project with
+  `window/handheld/orientation=0` (Landscape).
 
 ## v8 — debug + release APKs (2026-11-27, overnight mission)
 
