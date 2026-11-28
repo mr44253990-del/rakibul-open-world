@@ -1,7 +1,44 @@
 # APK Build — Rakibul Open World (Godot 4.3, Android)
 
 Date: 2026-11-28
-Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v10) and downloaded locally.
+Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v11) and downloaded locally.
+
+## v11 — debug + release APKs (2026-11-28, cinematic upgrade: Kenney assets, lighting/sky/rainbow, wet roads, grass bend, HUD polish)
+
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46118100807
+  (commit `9049de7`, branch `main`; push-triggered; success in ~3m21s, first try — no retries needed)
+- **Artifacts (needs GitHub login to download, on the run page → Artifacts):**
+  - `rakibul-open-world-android-debug` — `rakibul-open-world-debug.apk`, **299 MB** (298,721,178 bytes, 284.9 MiB)
+  - `rakibul-open-world-android-release` — `rakibul-open-world-release.apk`, **297 MB** (297,357,255 bytes, 283.6 MiB)
+  - `rakibul-open-world-release-keystore` — `release.keystore` + `release-keystore-info.txt`
+- **Local copies:** `~/workspace/exports/apk-build/rakibul-open-world-v11/`
+  (not committed to git — `exports/` is gitignored)
+- **Verified locally:** both files are valid Android packages
+  (`AndroidManifest.xml` present, 1944 entries each, arm64-v8a only,
+  `lib/arm64-v8a/libgodot_android.so` present, `classes.dex` present);
+  debug detected as "Android package (APK)" by `file`, release as a zip
+  archive (normal for a signed APK). Debug signed `META-INF/ANDROIDD`,
+  release signed `META-INF/RAKIBUL`. Both signed.
+- **Size — honest note:** v11 grew only slightly (v10: 297/296 MB →
+  v11: 299/297 MB, about +1.7 MB each). The 65 Kenney models are small
+  (~4.9 MB) and the 12 new tour screenshots add ~7 MB to the packed
+  project; the 199 Poly Pizza GLBs + PBR textures still dominate.
+  The release APK is still barely smaller than debug: assets dominate,
+  not build type.
+- **Keystore warning (unchanged):** the release keystore is generated
+  fresh each CI run and uploaded as an artifact (this run's copy is in
+  the local folder above); it is NOT a repo secret, so a future build
+  with a different keystore will NOT install over this one as an update.
+  To fix: put this run's keystore into repo secrets (see the workflow
+  header comment).
+- **Landscape:** the v11 APK is built from the project with
+  `window/handheld/orientation=0` (Landscape).
+- **What is in this build:** v11 cinematic upgrade — 65 Kenney CC0
+  models (16 trees, 15 cars, 8 buildings, 26 props), time-of-day
+  lighting grades + twilight fix, cloud-dome shader, rainbow,
+  valley fog, wet roads + puddles, PBR road resurface, grass
+  player-bend, snow shader, HUD polish. Self-test 369 PASS, 12 tour
+  screenshots verified (see `screenshots/v11_*.png`, `REMAINING-V11.md`).
 
 ## v10 — debug + release APKs (2026-11-28, airport + island + plane + skybox + smart map)
 
