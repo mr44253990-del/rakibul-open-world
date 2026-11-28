@@ -69,6 +69,13 @@ var _context_kind: String = ""
 var _bird_timer: float = 20.0
 var _ui_timer: float = 0.0
 var _minimap_d: float = 170.0
+# v11: health bar gradient (vertical sheen) + glow. The gradient hue
+# follows health (green -> amber -> red); the fill is a
+# GradientTexture2D in a StyleBoxTexture so the sheen runs top->bottom
+# and never depends on the fill width.
+var _health_gradient: Gradient = null
+var _health_fill_tex: StyleBoxTexture = null
+var _health_bucket: int = -1
 
 var player: Player = null
 var cars: Array = []
@@ -270,7 +277,7 @@ class FullMap:
 			row.add_theme_font_size_override("font_size", 15)
 			lv.add_child(row)
 		var extra := Label.new()
-		extra.text = "◆  Mission\n●  Marker (red pin)\n▲  YOU"
+		extra.text = "◆  Mission\n●  Marker (red pin)\n▲  YOU\n|  Building height (taller bar = taller building)"
 		extra.add_theme_font_size_override("font_size", 15)
 		lv.add_child(extra)
 		# v10: scale bar (bottom-left; width = 500 m at current zoom).
@@ -298,8 +305,9 @@ class FullMap:
 		b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		b.position = pos
 		b.size = Vector2(160, 48)
-		b.add_theme_font_size_override("font_size", 17)
+		UITheme.apply_button(b, 17)
 		b.pressed.connect(on_press)
+		HUD.press_feedback(b)
 		add_child(b)
 
 	func _add_map_button(text: String, pos: Vector2, on_press: Callable, width: float = 110.0) -> void:
@@ -308,8 +316,9 @@ class FullMap:
 		b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 		b.position = pos
 		b.size = Vector2(width, 52)
-		b.add_theme_font_size_override("font_size", 18)
+		UITheme.apply_button(b, 18)
 		b.pressed.connect(on_press)
+		HUD.press_feedback(b)
 		add_child(b)
 
 	func show_map() -> void:
@@ -497,6 +506,33 @@ func _add_shadow(l: Label) -> void:
 	l.add_theme_constant_override("shadow_offset_y", 2)
 
 
+## v11: display treatment for the time / money readouts (the only
+## font in the repo is NotoSansBengali, so there is no separate Latin
+## display font to switch to): heavy outline + strong shadow so the
+## numbers stay readable over any background.
+func _display_label_style(l: Label) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+
+
+## v11: press feedback for every HUD button (glass style comes from
+## UITheme). Scale 0.93 on press, back to 1.0 on release; the pivot
+## is set from the live size at press time so container-laid-out
+## buttons animate around their own centre. Static so the FullMap
+## inner class can use it too.
+static func press_feedback(b: Button) -> void:
+	b.button_down.connect(func():
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2(0.93, 0.93), 0.06))
+	b.button_up.connect(func():
+		var tw2 := b.create_tween()
+		tw2.tween_property(b, "scale", Vector2.ONE, 0.09))
+
+
 func _icon_button(parent: Control, icon: String, caption: String, pos: Vector2, bsize: Vector2, bg: Color, border: Color, font_size: int, on_press: Callable, hold: bool = false, anchor: int = 0) -> Button:
 	# anchor: 0 = top-left, 1 = bottom-right, 2 = centre-bottom,
 	# 3 = bottom-left. NOTE: position is set BEFORE add_child — in
@@ -547,6 +583,7 @@ func _icon_button(parent: Control, icon: String, caption: String, pos: Vector2, 
 		b.button_up.connect(func(): on_press.call(false))
 	else:
 		b.pressed.connect(on_press)
+	press_feedback(b)
 	parent.add_child(b)
 	return b
 
@@ -557,6 +594,7 @@ func _text_button(parent: Control, text: String, on_press: Callable, min_size: V
 	b.custom_minimum_size = min_size
 	UITheme.apply_button(b, font_size)
 	b.pressed.connect(on_press)
+	press_feedback(b)
 	parent.add_child(b)
 	return b
 
@@ -592,7 +630,9 @@ func _build_top_left() -> void:
 	sv.add_theme_constant_override("separation", 2)
 	status.add_child(sv)
 	time_label = _make_label(sv, "10:08 AM", 22)
+	_display_label_style(time_label)
 	money_label = _make_label(sv, "$0", 20)
+	_display_label_style(money_label)
 	money_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.4))
 	var hrow := HBoxContainer.new()
 	hrow.add_theme_constant_override("separation", 8)
@@ -609,11 +649,30 @@ func _build_top_left() -> void:
 	var hb_bg := StyleBoxFlat.new()
 	hb_bg.bg_color = Color(0, 0, 0, 0.6)
 	hb_bg.set_corner_radius_all(7)
-	var hb_fill := StyleBoxFlat.new()
-	hb_fill.bg_color = Color(0.2, 0.9, 0.3)
-	hb_fill.set_corner_radius_all(7)
+	# v11: gradient fill — vertical light->dark sheen whose hue follows
+	# health, plus a glow shadow in the same hue. The texture is
+	# stretched to the fill rect, so a vertical gradient is invariant
+	# to the fill width (a horizontal gradient would show the wrong
+	# colour at low health).
+	_health_gradient = Gradient.new()
+	_health_gradient.set_color(0, Color(0.55, 1.0, 0.6))
+	_health_gradient.set_color(1, Color(0.2, 0.9, 0.3))
+	var hb_tex := GradientTexture2D.new()
+	hb_tex.gradient = _health_gradient
+	hb_tex.width = 64
+	hb_tex.height = 64
+	hb_tex.fill = GradientTexture2D.FILL_LINEAR
+	hb_tex.fill_from = Vector2(0.5, 0.0)
+	hb_tex.fill_to = Vector2(0.5, 1.0)
+	_health_fill_tex = StyleBoxTexture.new()
+	_health_fill_tex.texture = hb_tex
+	# NOTE: StyleBoxTexture has no shadow_color/shadow_size in Godot
+	# 4.3 — assigning them throws and aborts _build_top_left mid-way
+	# (weather_label below never gets created, and _process then dies
+	# at weather_label.text before updating marker_distance). The glow
+	# comes from the gradient's lightened top colour instead.
 	health_bar.add_theme_stylebox_override("background", hb_bg)
-	health_bar.add_theme_stylebox_override("fill", hb_fill)
+	health_bar.add_theme_stylebox_override("fill", _health_fill_tex)
 	hrow.add_child(health_bar)
 	# v6 fix: the weather line used to sit at a fixed y=112, below the
 	# 96 px status panel, so it rendered clipped under the panel edge.
@@ -625,6 +684,26 @@ func _build_top_left() -> void:
 	# root — overlapping the avatar — while the v6 HUD strip also prints
 	# "Weather: ..." (see BUTTON-AUDIT-V10.md). One weather label only:
 	# this one, inside the status panel.
+
+
+## v11: health-bar gradient hue + glow. Bucketed per 10 HP so the
+## gradient resource is only rewritten when the colour actually
+## changes. Green -> amber -> red as health falls; the glow shadow
+## follows the same hue.
+func _update_health_bar() -> void:
+	if _health_gradient == null or _health_fill_tex == null:
+		return
+	var h := int(Game.health)
+	var bucket := h / 10
+	if bucket == _health_bucket:
+		return
+	_health_bucket = bucket
+	var col := Color(1.0, 0.25, 0.2).lerp(Color(1.0, 0.8, 0.2), clampf(float(h) / 50.0, 0.0, 1.0))
+	col = col.lerp(Color(0.2, 0.9, 0.3), clampf((float(h) - 50.0) / 50.0, 0.0, 1.0))
+	_health_gradient.set_color(0, col.lightened(0.35))
+	_health_gradient.set_color(1, col.darkened(0.15))
+	# (No shadow here: StyleBoxTexture has no shadow_color in 4.3 —
+	# see _build_top_left.)
 
 
 # ------------------------------------------------------------------ mission pill
@@ -651,6 +730,7 @@ func _build_mission_banner() -> void:
 	collapse.text = "–"
 	collapse.custom_minimum_size = Vector2(44, 44) # v10: was 28 px, below the 44 px touch minimum
 	UITheme.apply_button(collapse, 16, Color(1, 1, 1, 0.12), 8)
+	press_feedback(collapse)
 	collapse.pressed.connect(func():
 		mission_collapsed = not mission_collapsed
 		mission_desc.visible = not mission_collapsed
@@ -718,6 +798,7 @@ func _build_minimap() -> void:
 	quick_menu_button.anchor_right = 1.0
 	UITheme.apply_button(quick_menu_button, 18, Color(0.07, 0.11, 0.19, 0.78), 12)
 	quick_menu_button.pressed.connect(toggle_quick_menu)
+	press_feedback(quick_menu_button)
 	ui_root.add_child(quick_menu_button)
 	_layout_quick_menu_button()
 
@@ -833,6 +914,7 @@ func _build_context_button() -> void:
 	context_button.visible = false
 	UITheme.apply_button(context_button, 20, Color(0.1, 0.35, 0.65, 0.85), 16)
 	context_button.pressed.connect(func(): Game.context_pressed = true)
+	press_feedback(context_button)
 	ui_root.add_child(context_button)
 
 
@@ -979,8 +1061,9 @@ func _build_death_panel() -> void:
 	var rb := Button.new()
 	rb.text = "Respawn"
 	rb.custom_minimum_size = Vector2(300, 56)
-	rb.add_theme_font_size_override("font_size", 22)
+	UITheme.apply_button(rb, 22)
 	rb.pressed.connect(func(): get_tree().current_scene.respawn_player())
+	press_feedback(rb)
 	dv.add_child(rb)
 
 
@@ -1133,6 +1216,7 @@ func _refresh_inventory_text() -> void:
 				else:
 					Game.show_toast("Not enough cash for %s ($%d)." % [String(def["name"]), int(def["price"])]))
 		UITheme.apply_button(btn, 16, Color(0.1, 0.35, 0.65, 0.85), 10)
+		press_feedback(btn)
 		btn.custom_minimum_size = Vector2(120, 44)
 		row.add_child(btn)
 
@@ -1159,6 +1243,7 @@ func _build_phone_panel() -> void:
 		b.text = String(t[1])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UITheme.apply_button(b, 15, Color(0.1, 0.2, 0.35, 0.8), 10)
+		press_feedback(b)
 		var tab_id := String(t[0])
 		b.pressed.connect(func(): _show_phone_tab(tab_id))
 		tabs.add_child(b)
@@ -1208,6 +1293,7 @@ func _show_phone_tab(tab: String) -> void:
 						else:
 							Game.show_toast("Not enough cash for ammo ($50)."))
 					UITheme.apply_button(ab, 15, Color(0.35, 0.3, 0.1, 0.85), 10)
+					press_feedback(ab)
 					ab.custom_minimum_size = Vector2(90, 40)
 					row.add_child(ab)
 				else:
@@ -1219,6 +1305,7 @@ func _show_phone_tab(tab: String) -> void:
 						else:
 							Game.show_toast("Not enough cash for %s." % String(def["name"])))
 				UITheme.apply_button(b, 15, Color(0.1, 0.35, 0.65, 0.85), 10)
+				press_feedback(b)
 				b.custom_minimum_size = Vector2(90, 40)
 				row.add_child(b)
 			var cash := _make_label(phone_content, "Cash: $%d" % Game.money, 17)
@@ -1370,6 +1457,18 @@ func _on_mission(text: String) -> void:
 	_parse_mission(text)
 
 
+## v11: building-height tier for the minimap height bar (the map has
+## no surveyed heights, so this is a tier by kind: tall civic /
+## airport buildings, mid shops / services, low street-level POIs).
+static func _poi_height(kind: String) -> int:
+	match kind:
+		"bank", "hospital", "airport":
+			return 3
+		"shop", "gunshop", "police", "gas", "garage":
+			return 2
+	return 1
+
+
 func _refresh_pois() -> void:
 	if minimap == null or world == null:
 		return
@@ -1377,8 +1476,8 @@ func _refresh_pois() -> void:
 	for it in world.interactables:
 		var kind := String(it["kind"])
 		if kind in ["atm", "bank", "shop", "gunshop", "hospital", "police", "gas", "airport", "island"]:
-			list.append({"pos": it["pos"], "kind": kind, "label": String(it.get("name", kind))})
-	list.append({"pos": Vector3(30, 0, 25), "kind": "garage", "label": "Garage"})
+			list.append({"pos": it["pos"], "kind": kind, "label": String(it.get("name", kind)), "height": _poi_height(kind)})
+	list.append({"pos": Vector3(30, 0, 25), "kind": "garage", "label": "Garage", "height": 2})
 	# v10: airport / island airport (spec coords from the v10 brief).
 	# These come from the WORLD when world_builder registers them as
 	# interactables (see main.gd wiring note in BUTTON-AUDIT-V10.md);
@@ -1391,12 +1490,12 @@ func _refresh_pois() -> void:
 	for p in list:
 		kinds.append(String(p["kind"]))
 	if not kinds.has("airport"):
-		list.append({"pos": Vector3(900, TerrainMath.height_at(900, 1400), 1400), "kind": "airport", "label": "Airport"})
+		list.append({"pos": Vector3(900, TerrainMath.height_at(900, 1400), 1400), "kind": "airport", "label": "Airport", "height": 3})
 	if not kinds.has("island"):
-		list.append({"pos": Vector3(2600, 0, -100), "kind": "island", "label": "Island Airport"})
+		list.append({"pos": Vector3(2600, 0, -100), "kind": "island", "label": "Island Airport", "height": 1})
 	# v10: park + farm from the same world data the map already draws.
-	list.append({"pos": Vector3(330, 0, 330), "kind": "park", "label": "Park"})
-	list.append({"pos": Vector3(TerrainMath.FARM_CENTER.x, 0, TerrainMath.FARM_CENTER.y), "kind": "farm", "label": "Farm"})
+	list.append({"pos": Vector3(330, 0, 330), "kind": "park", "label": "Park", "height": 1})
+	list.append({"pos": Vector3(TerrainMath.FARM_CENTER.x, 0, TerrainMath.FARM_CENTER.y), "kind": "farm", "label": "Farm", "height": 1})
 	minimap.pois = list
 
 
@@ -1420,6 +1519,7 @@ func _process(delta: float) -> void:
 	money_label.text = "$%d" % Game.money
 	health_label.text = "Health %d" % int(Game.health)
 	health_bar.value = Game.health
+	_update_health_bar()
 	weather_label.text = "Weather: " + Game.weather_name
 	wanted_label.text = ("WANTED " + "★".repeat(Game.wanted_stars)) if Game.wanted else ""
 	if Game.weather_rain and not _wet_applied:

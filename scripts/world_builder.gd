@@ -34,6 +34,12 @@ var _v8_placed_files: Dictionary = {}
 var v8_vegetation: V8Vegetation = null
 # v9: dense procedural grass blade system (see scripts/grass_system.gd).
 var grass_system: GrassSystem = null
+var _grass_player: Node3D = null # v11: cached Player node for the grass bend
+# v11: extra jungle trees planted by _build_jungle_dense().
+var v11_jungle_trees: int = 0
+# v11: Kenney CC0 models placed by _build_v11_assets (trees/cars/buildings/props).
+var v11_models_placed: int = 0
+var _v11_placed_files: Dictionary = {}
 # v10 Stream A: airport + island + lighthouse (see scripts/airport_system.gd).
 var airport_system: AirportSystem = null
 var v8_trees_placed: int = 0
@@ -68,6 +74,7 @@ func build() -> void:
 	_build_glb_buildings()
 	_build_filler_buildings()
 	_build_trees()
+	_build_jungle_dense()
 	_build_hero_trees()
 	_build_mela()
 	_build_streetlights()
@@ -104,6 +111,8 @@ func build() -> void:
 	v8_vegetation = V8Vegetation.new()
 	v8_vegetation.build(self)
 	_build_v8_assets()
+	# v11: Kenney CC0 models (trees/cars/buildings/props) — see ASSETS-V11.md.
+	_build_v11_assets()
 	# v9: dense grass blade system — the fix for the empty-field look.
 	grass_system = GrassSystem.new()
 	grass_system.build(self)
@@ -702,6 +711,69 @@ func _build_trees() -> void:
 		if placed < count:
 			m.instance_count = placed
 		print("[World] trees placed: %s = %d" % [path.get_file(), placed])
+
+
+# ---------------------------------------------------------------- v11 dense jungle
+## Video-2 jungle density: 720 extra trees from the existing v7 GLBs
+## (same models reused in many places — no new downloads), planted
+## ONLY in the jungle, 65% in a dense core (r < 60% of the jungle
+## radius) so the forest reads thick instead of scattered. Same
+## merged-MultiMesh pipeline as _build_trees (one draw call per
+## species), same 9 m road clearance, every spot recorded in
+## placed_trees so the road audit covers them.
+func _build_jungle_dense() -> void:
+	var species: Array = [
+		["res://assets/poly_pizza_v7/tree/trees.glb", 250, 8.0],
+		["res://assets/poly_pizza_v7/tree/tree_2.glb", 200, 7.0],
+		["res://assets/poly_pizza_v7/tree/tree_3.glb", 150, 7.0],
+		["res://assets/poly_pizza_v7/tree/bamboo.glb", 120, 5.0],
+	]
+	for sp in species:
+		var path: String = sp[0]
+		var count: int = sp[1]
+		var target_h: float = sp[2]
+		var merged := _merged_tree_mesh(path)
+		if merged == null:
+			push_warning("Jungle tree merge failed: " + path)
+			continue
+		var mesh_box := merged.get_aabb()
+		var base_scale := target_h / maxf(mesh_box.size.y, 0.01)
+		var mm := MultiMeshInstance3D.new()
+		mm.name = "V11Jungle_" + path.get_file().get_basename()
+		var m := MultiMesh.new()
+		m.transform_format = MultiMesh.TRANSFORM_3D
+		m.use_colors = true
+		m.mesh = merged
+		m.instance_count = count
+		mm.multimesh = m
+		add_child(mm)
+		var placed := 0
+		var tries := 0
+		while placed < count and tries < count * 30:
+			tries += 1
+			var a := rng.randf_range(0.0, TAU)
+			var core := rng.randf() < 0.65
+			var r := sqrt(rng.randf()) * (TerrainMath.JUNGLE_RADIUS * (0.6 if core else 1.0) - 20.0)
+			var x := TerrainMath.JUNGLE_CENTER.x + cos(a) * r
+			var z := TerrainMath.JUNGLE_CENTER.y + sin(a) * r
+			if not TerrainMath.is_clear_of_road(x, z, 9.0):
+				continue
+			if TerrainMath.is_in_water(x, z):
+				continue
+			placed_trees.append(Vector2(x, z))
+			var y := TerrainMath.height_at(x, z)
+			var s := base_scale * rng.randf_range(0.75, 1.5)
+			var rot := rng.randf_range(0.0, TAU)
+			var t := Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(s, s, s)),
+				Vector3(x, y - mesh_box.position.y * s, z))
+			m.set_instance_transform(placed, t)
+			var tint := 1.0 + rng.randf_range(-0.12, 0.12)
+			m.set_instance_color(placed, Color(tint, tint, tint))
+			placed += 1
+		if placed < count:
+			m.instance_count = placed
+		v11_jungle_trees += placed
+		print("[World] v11 jungle trees: %s = %d" % [path.get_file(), placed])
 
 
 # A few individual hero GLB trees near spawn / city / mela (full detail).
@@ -2420,6 +2492,13 @@ func _process(delta: float) -> void:
 		var rotor := heli.get_node_or_null("Rotor") as Node3D
 		if rotor:
 			rotor.rotation.y += delta * 18.0
+	# v11: feed the player position to the grass shader every frame so
+	# blades bow away from the player within ~3 m (see GrassSystem).
+	if grass_system != null:
+		if _grass_player == null:
+			_grass_player = get_tree().current_scene.get_node_or_null("Player") as Node3D
+		if _grass_player != null:
+			grass_system.update_player_position(_grass_player.global_position)
 
 
 func set_wet_roads(wet: bool) -> void:
@@ -2795,6 +2874,99 @@ func _v8_place_building(path: String, spot: Vector2, target_h: float, yaw_deg: f
 	v8_buildings_placed += 1
 	_v8_building_spots.append(spot)
 	return true
+
+
+## v11: Kenney CC0 models (see ASSETS-V11.md). Same road/water clearance
+## + terrain-height footing as v8, but recorded in the v11 counters.
+## Kenney GLBs share a palette texture (Textures/colormap.png) that
+## lives next to each kit's models — buildings were split into
+## suburban/ (City Kit Suburban palette) and commercial/ (City Kit
+## Commercial palette) folders so each kit keeps its own colors.
+func _v11_place(path: String, spot: Vector2, target_h: float, yaw_deg: float, clearance: float) -> bool:
+	if not TerrainMath.is_clear_of_road(spot.x, spot.y, clearance):
+		return false
+	if TerrainMath.is_in_water(spot.x, spot.y):
+		return false
+	var inst := GlbUtil.load_glb(path)
+	if inst == null:
+		return false
+	var holder := Node3D.new()
+	holder.name = "V11_" + path.get_file().get_basename()
+	holder.position = Vector3(spot.x, _ground_height(spot.x, spot.y, 2.0, 2.0), spot.y)
+	holder.rotation.y = deg_to_rad(yaw_deg)
+	holder.add_child(inst)
+	GlbUtil.normalize_to_height(inst, target_h)
+	add_child(holder)
+	placed_trees.append(spot)
+	if not _v11_placed_files.has(path):
+		_v11_placed_files[path] = true
+		v11_models_placed += 1
+	return true
+
+
+func _v11_place_building(path: String, spot: Vector2, target_h: float, yaw_deg: float) -> bool:
+	var holder := _place_glb_building(path, Vector3(spot.x, 0, spot.y), target_h, yaw_deg)
+	if holder == null:
+		return false
+	if not _v11_placed_files.has(path):
+		_v11_placed_files[path] = true
+		v11_models_placed += 1
+	return true
+
+
+func _build_v11_assets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1111
+	# Trees: 16 Kenney species, 4 spots each — jungle (dense, video-2
+	# look), park, wilderness. Target heights match the species.
+	var tree_defs: Array = [
+		["trees/oak.glb", 7.0], ["trees/oak_dark.glb", 7.0],
+		["trees/broadleaf_detailed.glb", 8.0], ["trees/cone.glb", 9.0],
+		["trees/palm.glb", 8.0], ["trees/palm_bend.glb", 8.0],
+		["trees/palm_detailed_tall.glb", 10.0], ["trees/palm_detailed_short.glb", 6.0],
+		["trees/pine_tall_a_detailed.glb", 11.0], ["trees/pine_tall_c_detailed.glb", 10.0],
+		["trees/pine_default_a.glb", 9.0], ["trees/pine_round_a.glb", 7.0],
+		["trees/pine_ground_a.glb", 5.0], ["trees/thin.glb", 9.0],
+		["trees/plateau.glb", 6.0], ["trees/blocks_fall.glb", 4.0],
+	]
+	var tree_zones: Array[String] = ["jungle", "jungle", "park", "wilderness"]
+	for i in range(tree_defs.size()):
+		var tpath := "res://assets/v11/" + String(tree_defs[i][0])
+		var th: float = tree_defs[i][1]
+		for k in range(4):
+			var spot := _v8_spot_in(tree_zones[(i + k) % tree_zones.size()], rng)
+			_v11_place(tpath, spot, th * rng.randf_range(0.85, 1.25), rng.randf_range(0.0, 360.0), 7.0)
+	# Buildings: suburban houses in suburb/village/town2, commercial +
+	# skyscraper in the city, low-detail blocks in the industrial zone.
+	for b in [["buildings/suburban/house_a.glb", "suburb", 9.0], ["buildings/suburban/house_b.glb", "village", 9.0], ["buildings/suburban/house_t.glb", "town2", 10.0]]:
+		for k in range(3):
+			_v11_place_building("res://assets/v11/" + String(b[0]), _v8_spot_in(String(b[1]), rng), float(b[2]), rng.randf_range(0.0, 360.0))
+	for b in [["buildings/commercial/commercial_a.glb", 14.0], ["buildings/commercial/commercial_j.glb", 18.0], ["buildings/commercial/skyscraper_a.glb", 40.0]]:
+		for k in range(2):
+			_v11_place_building("res://assets/v11/" + String(b[0]), _v8_spot_in("city", rng), float(b[1]), rng.randf_range(0.0, 360.0))
+	for k in range(3):
+		_v11_place_building("res://assets/v11/buildings/commercial/low_detail_a.glb", _v8_spot_in("industrial", rng), 8.0, rng.randf_range(0.0, 360.0))
+	_v11_place_building("res://assets/v11/buildings/commercial/low_detail_wide_a.glb", _v8_spot_in("industrial", rng), 8.0, rng.randf_range(0.0, 360.0))
+	# Parked Kenney cars (visual only — the drivable Car fleet is
+	# separate in main.gd): city parking + airport apron.
+	var parked_cars: Array[String] = ["cars/sedan.glb", "cars/suv.glb", "cars/taxi.glb", "cars/van.glb", "cars/delivery.glb", "cars/police.glb"]
+	for i in range(parked_cars.size()):
+		_v11_place("res://assets/v11/" + parked_cars[i], _v8_spot_in("city" if i % 2 == 0 else "industrial", rng), 2.0, rng.randf_range(0.0, 360.0), 7.0)
+	# Props: rocks/bushes/flowers/bench/bridge/canoe in park/beach/river/farm.
+	var prop_defs: Array = [
+		["props/rock_large_a.glb", "wilderness", 2.0], ["props/rock_tall_a.glb", "peak", 3.0],
+		["props/rock_small_a.glb", "river", 1.0], ["props/stone_large_a.glb", "valley", 1.5],
+		["props/bush_detailed.glb", "jungle", 1.5], ["props/bush_large.glb", "park", 2.0],
+		["props/flower_red_a.glb", "farm", 0.8], ["props/flower_yellow_a.glb", "park", 0.8],
+		["props/flower_purple_a.glb", "farm", 0.8], ["props/bench.glb", "park", 1.5],
+		["props/bridge_wood.glb", "river", 2.0], ["props/canoe.glb", "lake", 2.5],
+		["props/log_large.glb", "jungle", 2.0], ["props/mushroom_red_group.glb", "jungle", 1.0],
+		["props/stump_round_detailed.glb", "jungle", 1.0], ["props/trashcan.glb", "park", 1.2],
+		["props/bamboo.glb", "jungle", 4.0], ["props/hanging_moss.glb", "jungle", 2.0],
+	]
+	for p in prop_defs:
+		_v11_place("res://assets/v11/" + String(p[0]), _v8_spot_in(String(p[1]), rng), float(p[2]), rng.randf_range(0.0, 360.0), 5.0)
+	print("[World] v11 Kenney models placed (distinct files): %d" % v11_models_placed)
 
 
 func _build_v8_assets() -> void:

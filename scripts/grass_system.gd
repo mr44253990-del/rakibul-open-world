@@ -88,6 +88,14 @@ var undergrowth_count: int = 0
 var chunk_count: int = 0
 var audit_spots: Array[Vector3] = []
 var _rng := RandomNumberGenerator.new()
+# v11: player bend — the grass shader bows blades away from the
+# player within PLAYER_BEND_RADIUS. All chunks/lawns share ONE
+# ShaderMaterial (and the flowers share a second), so one
+# set_shader_parameter call per material per frame feeds every blade.
+const PLAYER_BEND_RADIUS := 3.0
+const PLAYER_BEND_DEFAULT := Vector3(100000.0, 0.0, 100000.0)
+var last_player_pos: Vector3 = PLAYER_BEND_DEFAULT
+var _grass_mats: Array[ShaderMaterial] = []
 
 
 func build(parent: Node3D) -> void:
@@ -240,7 +248,27 @@ func _grass_material() -> ShaderMaterial:
 	mat.set_shader_parameter("wind_strength", 0.55)
 	mat.set_shader_parameter("wind_speed", 1.3)
 	mat.set_shader_parameter("gust_strength", 0.35)
+	mat.set_shader_parameter("player_pos", PLAYER_BEND_DEFAULT)
+	mat.set_shader_parameter("player_bend_radius", PLAYER_BEND_RADIUS)
+	mat.set_shader_parameter("player_bend_strength", 0.38)
+	_grass_mats.append(mat)
 	return mat
+
+
+## v11: called every frame (WorldBuilder._process) with the player
+## position. Cheap: two shared materials, one uniform each.
+func update_player_position(p: Vector3) -> void:
+	last_player_pos = p
+	for mat in _grass_mats:
+		mat.set_shader_parameter("player_pos", p)
+
+
+func player_bend_ready() -> bool:
+	return not _grass_mats.is_empty()
+
+
+func player_bend_radius() -> float:
+	return PLAYER_BEND_RADIUS
 
 
 ## ---- density ----------------------------------------------------------
@@ -468,6 +496,10 @@ func _build_flowers(parent: Node3D) -> void:
 	mat.set_shader_parameter("wind_strength", 0.4)
 	mat.set_shader_parameter("wind_speed", 1.1)
 	mat.set_shader_parameter("gust_strength", 0.25)
+	mat.set_shader_parameter("player_pos", PLAYER_BEND_DEFAULT)
+	mat.set_shader_parameter("player_bend_radius", PLAYER_BEND_RADIUS)
+	mat.set_shader_parameter("player_bend_strength", 0.38)
+	_grass_mats.append(mat)
 	var mm := MultiMeshInstance3D.new()
 	mm.name = "V9Flowers"
 	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

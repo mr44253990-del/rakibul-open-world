@@ -1,6 +1,6 @@
 class_name V6HUD
 extends CanvasLayer
-## v6 smart HUD strip: weather icon, traffic-jam warning, wanted level,
+## v6 smart HUD strip: traffic-jam warning, wanted level,
 ## current world event. A separate small panel so the v4-UI HUD is
 ## untouched. Updates from Game + the v6 managers each frame.
 
@@ -9,12 +9,6 @@ var events: WorldEvents = null
 var taxi: TaxiSystem = null
 var _panel: PanelContainer = null
 var _label: Label = null
-
-const WEATHER_ICONS: Dictionary = {
-	"Sunny": "Sunny", "Cloudy": "Cloudy", "Rain": "Rain",
-	"Heavy Rain": "Heavy Rain", "Fog": "Fog",
-	"Thunderstorm": "Storm", "Storm": "Storm",
-}
 
 func build(p_traffic: TrafficAIv2, p_events: WorldEvents, p_taxi: TaxiSystem) -> void:
 	traffic_v2 = p_traffic
@@ -54,14 +48,11 @@ func _build_status() -> String:
 	var ride := ""
 	if taxi != null and taxi.ride_active:
 		ride = " | Taxi to %s ($%d)" % [taxi.ride_dest_name, taxi.ride_fare]
-	# v10: no "Weather:" prefix — the HUD status panel already shows
-	# "Weather: Sunny", so this strip used to duplicate it on screen.
-	# The weather name itself stays, so self-tests asserting "Sunny"
-	# still pass.
-	return "%s%s%s%s%s" % [
-		String(WEATHER_ICONS.get(Game.weather_name, Game.weather_name)),
-		jam, wanted, ev, ride,
-	]
+	# v11: no weather word at all — the HUD status panel already shows
+	# "Weather: Sunny", so this strip duplicated it on screen (the v10
+	# fix only dropped the "Weather:" prefix, the name still showed
+	# twice). Self-tests assert the strip carries no weather word.
+	return "%s%s%s%s" % [jam, wanted, ev, ride]
 
 func status_text() -> String:
 	# Computed live (not from the label) so callers always see the

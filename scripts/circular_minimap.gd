@@ -74,7 +74,8 @@ class MarkerOverlay:
 			if not Rect2(Vector2(-40, -40), m.size + Vector2(80, 80)).has_point(mp):
 				continue
 			pts.append({"pos": mp, "kind": String(p["kind"]),
-				"label": String(p.get("label", String(p["kind"]).capitalize()))})
+				"label": String(p.get("label", String(p["kind"]).capitalize())),
+				"height": int(p.get("height", 1))})
 		var show_lab := m.show_labels or m.labels_always
 		var f := ThemeDB.fallback_font
 		for c in MapView.cluster_points(pts, 25.0):
@@ -92,6 +93,12 @@ class MarkerOverlay:
 			var letter: String = st["letter"]
 			draw_circle(cp, 7.0, col)
 			draw_arc(cp, 7.0, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
+			# v11: building-height hint — a short vertical bar beside
+			# the marker, taller for taller buildings (tier 1..3 from
+			# HUD._refresh_pois; the top-down render shows roofs only,
+			# so height is a tier, not a surveyed measurement).
+			var hgt := int(mm.get("height", 1))
+			draw_line(cp + Vector2(10, 4), cp + Vector2(10, 4 - 4 * hgt), Color(1, 1, 1, 0.85), 2.0)
 			if f:
 				draw_string(f, cp + Vector2(-3.5, 4.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0, 0, 0, 0.9))
 			if show_lab and f:
@@ -103,13 +110,25 @@ class MarkerOverlay:
 			draw_circle(mp + Vector2(0, -4), 5.0, Color(1.0, 0.25, 0.25))
 			draw_colored_polygon(PackedVector2Array([
 				mp + Vector2(-5, -2), mp + Vector2(5, -2), mp + Vector2(0, 8)]), Color(1.0, 0.25, 0.25))
-		# Cars (white dots) and NPCs (green dots) — only when zoomed in,
-		# otherwise the whole-map view would be a dot cloud.
-		if m.zoom > 1.4:
+		# v11: real-time traffic — moving AI cars are amber dots with a
+		# heading tick, visible from zoom > 1.0 (they are the traffic
+		# that matters); parked / player cars stay white dots, only
+		# when zoomed in past 1.4, otherwise the whole-map view would
+		# be a dot cloud.
+		if m.zoom > 1.0:
 			for c in m.cars:
-				if c == null:
+				if c == null or not (c is Car):
 					continue
-				draw_circle(m.world_to_map(Vector2(c.global_position.x, c.global_position.z)), 3.0, Color(1, 1, 1))
+				var cc := c as Car
+				var mp := m.world_to_map(Vector2(cc.global_position.x, cc.global_position.z))
+				if cc.ai_mode and absf(cc.speed) > 0.5:
+					draw_circle(mp, 4.0, Color(1.0, 0.65, 0.15))
+					draw_arc(mp, 4.0, 0, TAU, 16, Color(1, 1, 1, 0.9), 1.5)
+					var hd := Vector2(-sin(cc.rotation.y), cos(cc.rotation.y))
+					draw_line(mp, mp + hd * 7.0, Color(1.0, 0.65, 0.15), 2.0)
+				elif m.zoom > 1.4:
+					draw_circle(mp, 3.0, Color(1, 1, 1))
+		if m.zoom > 1.4:
 			for n in m.npcs:
 				if n == null:
 					continue

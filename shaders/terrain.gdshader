@@ -14,6 +14,17 @@ render_mode diffuse_lambert, specular_disabled;
 
 uniform sampler2D albedo_tex : source_color;
 
+// v11: world position + up-facing factor, so snow can be placed by
+// height and slope (terrain mesh is at the origin, but MODEL_MATRIX
+// keeps this correct for the island patch too).
+varying vec3 world_pos;
+varying float slope_up;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	slope_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
+}
+
 void fragment() {
 	vec3 tex = texture(albedo_tex, UV).rgb;
 	vec3 tint = COLOR.rgb;
@@ -26,7 +37,20 @@ void fragment() {
 	float white = smoothstep(0.85, 0.92, tint.r) * smoothstep(0.85, 0.92, tint.g);
 	col = mix(col, vec3(0.93, 0.94, 0.97), white * 0.95);
 
+	// v11 height + slope snow: high flat ground gets snow, steep
+	// slopes stay bare rock. Snow line 16-24 m: the peaks (PEAK ~47 m,
+	// PEAK2 ~35 m, PEAK3 ~31 m) get white summits, the city (0.3 m)
+	// and desert dunes (max ~9 m) never do. Sand is excluded through
+	// sandness, so beach/desert can never turn white by height.
+	float snow_h = smoothstep(16.0, 24.0, world_pos.y);
+	float snow_slope = smoothstep(0.45, 0.75, slope_up);
+	float snow = snow_h * snow_slope * (1.0 - sandness);
+	vec3 snow_col = vec3(0.94, 0.96, 1.0);
+	// Faint blue where the snow starts to give way to rock.
+	snow_col = mix(snow_col, vec3(0.82, 0.88, 0.97), (1.0 - snow_slope) * 0.4);
+	col = mix(col, snow_col, snow * 0.95);
+
 	ALBEDO = col;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = mix(1.0, 0.85, snow);
 	SPECULAR = 0.0;
 }

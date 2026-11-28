@@ -20,6 +20,17 @@ var color_name: String = "car"
 
 var wheels: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
+# v11: GLB cars used to have NO wheel entries at all — _build_code_body
+# never runs for them, so their (separate) wheel meshes never spun or
+# steered. _discover_glb_wheels() wraps each GLB wheel mesh in a pivot
+# at its axle centre (see below) and registers it here.
+var glb_wheel_pivots: Array[Node3D] = []
+var glb_front_pivots: Array[Node3D] = []
+var glb_wheel_radii: Array[float] = []
+var glb_wheel_spin_z: Array[bool] = [] # true = spin about local Z (sideways model), else local X
+var glb_wheel_spin: Array[float] = [] # accumulated spin angle per pivot (never read back from euler: at spin = +/-90 deg the YXZ extraction is gimbal-degenerate)
+var glb_wheel_is_front: Array[bool] = []
+var _glb_steer_angle: float = 0.0
 var headlights: Array[SpotLight3D] = []
 var engine_player: AudioStreamPlayer = null
 var glb_model: Node3D = null
@@ -70,9 +81,14 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 		glb_model = GlbUtil.load_glb(glb_path)
 	if glb_model:
 		add_child(glb_model)
-		# v7: GLB cars face +Z; physics forward is -Z, so flip to face travel.
-		glb_model.rotation.y = PI
+		# v11: most GLB cars face +Z, so the PI flip faces them to
+		# travel (-Z). Police_Car.glb is authored sideways (length
+		# along X, front axle at -X — measured from the file), so it
+		# gets a -90 deg yaw instead; without it the police car drove
+		# sideways, wider than its collision box.
+		glb_model.rotation.y = _glb_face_travel_yaw(glb_model)
 		GlbUtil.normalize_to_length(glb_model, body_len)
+		_discover_glb_wheels()
 	else:
 		_build_code_body(body_color, kind)
 	# Headlights (two spotlights + emissive lenses).
@@ -143,6 +159,226 @@ func build(body_color: Color, car_name: String, glb_path: String = "", p_body_le
 	interior = VehicleInterior.new()
 	add_child(interior)
 	interior.build_for(kind, body_len, VehicleInterior.has_glb_interior(glb_model), glb_roof)
+
+
+## ---- v11 GLB orientation + wheels ------------------------------------
+## Yaw that faces a GLB model to travel (-Z). Normal Poly Pizza cars
+## face +Z (PI flip). A sideways model (length along X, e.g.
+## Police_Car.glb: body 1.32 m along X vs 0.72 m along Z) is yawed
+## +/-90 deg instead, with the sign taken from its front axle so the
+## front still ends up at -Z.
+func _glb_face_travel_yaw(model: Node3D) -> float:
+	var box := GlbUtil.measure_aabb_collect(model)
+	if box.size.x > box.size.z * 1.15:
+		var front_x := _glb_front_axle_x(model)
+		if front_x < 0.0:
+			return -PI / 2.0 # front at -X: -90 deg maps -X to -Z
+		if front_x > 0.0:
+			return PI / 2.0
+	return PI
+
+
+## Mean X (model space) of the wheel nodes whose name says "front".
+## 0.0 when the model has no named front wheels (caller falls back
+## to the plain PI flip).
+func _glb_front_axle_x(model: Node3D) -> float:
+	var nodes: Array[Node] = []
+	_collect_wheel_nodes(model, nodes)
+	var total := 0.0
+	var count := 0
+	for wn in nodes:
+		if not String(wn.name).to_lower().contains("front"):
+			continue
+		var mi := wn as MeshInstance3D
+		if mi == null or mi.get_parent() == null:
+			continue
+		var box := GlbUtil.measure_aabb_collect(mi)
+		var parent := mi.get_parent() as Node3D
+		var centre: Vector3 = _to_ancestor(model, parent) * box.get_center()
+		total += centre.x
+		count += 1
+	return total / float(count) if count > 0 else 0.0
+
+
+## Transform mapping `node`-local points into `ancestor` space
+## (ancestor must be `node` itself or one of its ancestors).
+func _to_ancestor(ancestor: Node, node: Node) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var n := node
+	while n != null and n != ancestor:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	return xf
+
+
+func _collect_wheel_nodes(root: Node, out: Array[Node]) -> void:
+	if root is MeshInstance3D and String(root.name).to_lower().contains("wheel"):
+		out.append(root)
+	for child in root.get_children():
+		_collect_wheel_nodes(child, out)
+
+
+func _transform_aabb(box: AABB, xf: Transform3D) -> AABB:
+	var mn := Vector3(INF, INF, INF)
+	var mx := Vector3(-INF, -INF, -INF)
+	for cx in [box.position.x, box.end.x]:
+		for cy in [box.position.y, box.end.y]:
+			for cz in [box.position.z, box.end.z]:
+				var p: Vector3 = xf * Vector3(cx, cy, cz)
+				mn = Vector3(minf(mn.x, p.x), minf(mn.y, p.y), minf(mn.z, p.z))
+				mx = Vector3(maxf(mx.x, p.x), maxf(mx.y, p.y), maxf(mx.z, p.z))
+	return AABB(mn, mx - mn)
+
+
+## Find the GLB wheel meshes and wrap each in a pivot at its axle
+## centre. This is required because a Poly Pizza wheel node sits at
+## the CAR centre (its mesh vertices carry the offset), so rotating
+## the node itself would orbit the wheel around the car instead of
+## spinning it. The pivot (identity rotation, at the axle) spins
+## around the model's lateral axis and yaws for steering; the mesh
+## keeps its old local transform minus the pivot offset, so nothing
+## moves visually when the pivot is created.
+func _discover_glb_wheels() -> void:
+	if glb_model == null:
+		return
+	# Lateral axis in GLB space: X for normal cars, Z for a sideways
+	# model (its left/right runs along file Z — see Police_Car.glb).
+	var lateral_is_z := is_equal_approx(absf(wrapf(glb_model.rotation.y, -PI, PI)), PI * 0.5)
+	var nodes: Array[Node] = []
+	_collect_wheel_nodes(glb_model, nodes)
+	for wn in nodes:
+		var mesh_node := wn as MeshInstance3D
+		if mesh_node == null:
+			continue
+		var parent := mesh_node.get_parent() as Node3D
+		if parent == null:
+			continue
+		# AABB in parent space (GlbUtil measures with the node's own
+		# transform applied, i.e. in parent space).
+		var box := GlbUtil.measure_aabb_collect(mesh_node)
+		if box.size.y <= 0.01:
+			continue
+		var centre_parent := box.get_center()
+		var pivot := Node3D.new()
+		pivot.name = "WheelPivot_" + mesh_node.name
+		pivot.position = centre_parent
+		parent.add_child(pivot)
+		parent.remove_child(mesh_node)
+		pivot.add_child(mesh_node)
+		mesh_node.position = mesh_node.position - centre_parent
+		# Car-space AABB: parent space -> GLB space -> car space
+		# (GLB root rotation + normalise scale).
+		var to_car := glb_model.transform * _to_ancestor(glb_model, parent)
+		var car_box := _transform_aabb(box, to_car)
+		var is_front := car_box.get_center().z < 0.0
+		glb_wheel_pivots.append(pivot)
+		glb_wheel_radii.append(car_box.size.y * 0.5)
+		glb_wheel_spin_z.append(lateral_is_z)
+		glb_wheel_spin.append(0.0)
+		glb_wheel_is_front.append(is_front)
+		if is_front:
+			glb_front_pivots.append(pivot)
+
+
+## Spin every wheel for `p_speed` m/s over `delta`. Code wheels spin
+## around the car's X axle with a NEGATIVE angle: a forward-rolling
+## wheel's top moves toward -Z, and rotate_x(+) would move it toward
+## +Z (the old code spun all code wheels backwards). GLB pivots spin
+## POSITIVE about their own lateral axis, which in car space is -X
+## (the GLB root is flipped PI), i.e. the same physical direction.
+func _spin_all_wheels(p_speed: float, delta: float) -> void:
+	for w in wheels:
+		w.rotate_x(-p_speed * delta / 0.42)
+	for i in range(glb_wheel_pivots.size()):
+		var r := glb_wheel_radii[i] if i < glb_wheel_radii.size() else 0.4
+		if r <= 0.05:
+			continue
+		glb_wheel_spin[i] += p_speed * delta / r
+	_apply_glb_wheel_pose()
+
+
+## Pose every GLB wheel pivot from the stored spin + steer angles
+## (YXZ euler: yaw first, then spin about the yawed axle — so a
+## steered wheel still spins around its own axle).
+func _apply_glb_wheel_pose() -> void:
+	for i in range(glb_wheel_pivots.size()):
+		var pivot := glb_wheel_pivots[i]
+		var spin := glb_wheel_spin[i] if i < glb_wheel_spin.size() else 0.0
+		var steer := _glb_steer_angle if (i < glb_wheel_is_front.size() and glb_wheel_is_front[i]) else 0.0
+		if glb_wheel_spin_z[i]:
+			pivot.rotation = Vector3(0.0, steer, spin)
+		else:
+			pivot.rotation = Vector3(spin, steer, 0.0)
+
+
+## Steer the front wheels. `steer` is already in the caller's sign
+## convention (driving passes -steer_angle, AI passes +steer_angle —
+## the two branches define steer_angle with opposite signs, see the
+## v8 comment in _physics_process; this helper only applies it to
+## both wheel kinds). Rotation is set as euler (YXZ), so the spin in
+## rotation.x/z keeps following the yawed axle.
+func _steer_all_wheels(steer: float) -> void:
+	for w in front_wheels:
+		w.get_parent().rotation.y = steer
+	_glb_steer_angle = steer
+	_apply_glb_wheel_pose()
+
+
+## v11 self-test: every car must face travel (GLB length along Z in
+## car space, model bottom on the ground), have its headlights at the
+## front (-Z), and have spinning wheels — GLB pivots where the model
+## has separate wheel nodes, code wheels otherwise. Returns Array of
+## [label, ok] pairs, like VehicleInterior.selftest_checks().
+static func selftest_checks(cars: Array) -> Array:
+	var out: Array = []
+	var issues: Array[String] = []
+	var glb_cars := 0
+	var glb_wheeled := 0
+	var police_fixed := 0
+	for c in cars:
+		var car := c as Car
+		if car == null:
+			continue
+		if car.headlights.is_empty() or car.headlights[0].position.z >= 0.0:
+			issues.append(car.color_name + ": headlights not at front")
+		if car.glb_model != null:
+			glb_cars += 1
+			# Spun wheels change the measured AABB: Poly Pizza wheel
+			# meshes are not circular, so a wheel spun 45 deg dips its
+			# AABB below the rest pose even though nothing sank. Measure
+			# with the pivots at rest, then restore the pose.
+			var saved_rot: Array = []
+			for pv in car.glb_wheel_pivots:
+				saved_rot.append(pv.rotation)
+				pv.rotation = Vector3.ZERO
+			var box := GlbUtil.measure_aabb_collect(car.glb_model)
+			for i in range(car.glb_wheel_pivots.size()):
+				car.glb_wheel_pivots[i].rotation = saved_rot[i]
+			if box.size.z < box.size.x:
+				issues.append(car.color_name + ": GLB length not along Z (sideways?)")
+			if box.position.y < -0.05:
+				issues.append(car.color_name + ": GLB sunk below ground")
+			if car.glb_wheel_pivots.size() > 0:
+				glb_wheeled += 1
+			elif car.color_name != "Bus":
+				issues.append(car.color_name + ": GLB has wheel nodes but no pivots")
+			if car.color_name.begins_with("Police") and is_equal_approx(absf(car.glb_model.rotation.y), PI * 0.5):
+				police_fixed += 1
+		else:
+			if car.wheels.is_empty():
+				issues.append(car.color_name + ": no code wheels")
+			for w in car.front_wheels:
+				if w.get_parent().position.z >= 0.0:
+					issues.append(car.color_name + ": steering wheel not at front")
+			for w in car.wheels:
+				if w.get_parent().position.y - 0.42 < -0.05:
+					issues.append(car.color_name + ": wheel below ground")
+	out.append(["v11 glb cars present", glb_cars >= 9])
+	out.append(["v11 glb cars with spinning wheels", glb_wheeled >= 8])
+	out.append(["v11 police car sideways fixed", police_fixed >= 1])
+	out.append(["v11 car issues: " + ("none" if issues.is_empty() else "; ".join(issues)), issues.is_empty()])
+	return out
 
 
 func _red_mat() -> StandardMaterial3D:
@@ -564,10 +800,8 @@ func _physics_process(delta: float) -> void:
 					# turn left (yaw increases), so rotate_y must take +steer_angle.
 					# The old -steer_angle turned every left turn the long way round.
 					rotate_y(steer_angle * clampf(absf(speed) / 6.0, 0.0, 1.0) * delta * signf(speed))
-		for w in wheels:
-			w.rotate_x(speed * delta / 0.42)
-		for w in front_wheels:
-			w.get_parent().rotation.y = steer_angle
+		_spin_all_wheels(speed, delta)
+		_steer_all_wheels(steer_angle)
 	elif driving:
 		var throttle := Input.get_axis("move_back", "move_forward")
 		if absf(Game.joy_vector.y) > 0.05:
@@ -606,11 +840,9 @@ func _physics_process(delta: float) -> void:
 		steer_angle = lerpf(steer_angle, target_steer, delta * 6.0)
 		if absf(speed) > 0.1:
 			rotate_y(-steer_angle * clampf(absf(speed) / 6.0, 0.0, 1.0) * delta * signf(speed))
-		# Wheels.
-		for w in wheels:
-			w.rotate_x(speed * delta / 0.42)
-		for w in front_wheels:
-			w.get_parent().rotation.y = -steer_angle
+		# Wheels (v11: shared helper — code wheels + GLB pivots).
+		_spin_all_wheels(speed, delta)
+		_steer_all_wheels(-steer_angle)
 		# Engine sound.
 		if engine_player and engine_player.stream:
 			if not engine_player.playing:

@@ -14,6 +14,7 @@ var third_cam: Camera3D = null
 var player_body: Node3D = null
 var day_night: DayNight
 var weather: WeatherManager
+var v11: V11Atmosphere = null # v11: lighting/sky/rainbow/water/wet-road/life/fog
 var traffic: TrafficManager
 var orchard: AppleOrchard
 var wildlife: Wildlife # v5
@@ -75,6 +76,9 @@ var tour8_step: int = -1
 var tour9_mode: bool = false
 var tour9_timer: float = 0.0
 var tour9_step: int = -1
+var tour10_mode: bool = false
+var tour10_timer: float = 0.0
+var tour10_step: int = -1
 var plane_system: PlaneSystem = null
 var v10_vegetation: V10Vegetation = null
 var _ferris_rider: bool = false
@@ -90,6 +94,7 @@ func _ready() -> void:
 	tour7_mode = "--tour7" in OS.get_cmdline_user_args()
 	tour8_mode = "--tour8" in OS.get_cmdline_user_args()
 	tour9_mode = "--tour9" in OS.get_cmdline_user_args()
+	tour10_mode = "--tour10" in OS.get_cmdline_user_args()
 	Settings.load_settings()
 	_setup_input_map()
 	var sound := SoundManager.new()
@@ -191,6 +196,11 @@ func _ready() -> void:
 	weather.name = "Weather"
 	add_child(weather)
 	weather.build(player)
+	# v11: atmosphere (lighting/sky/rainbow/water/wet-road/sky-life/fog).
+	v11 = V11Atmosphere.new()
+	v11.name = "V11Atmosphere"
+	add_child(v11)
+	v11.build(day_night, world, player)
 	orchard = AppleOrchard.new()
 	orchard.name = "Orchard"
 	add_child(orchard)
@@ -370,7 +380,7 @@ func _on_play_requested(continue_game: bool) -> void:
 		hud.bind(player, cars, npcs, missions)
 		Game.show_toast("Save loaded — welcome back!")
 	else:
-		Game.show_toast("Welcome to Rakibul Open World v10! Start your mission.")
+		Game.show_toast("Welcome to Rakibul Open World v11! Start your mission.")
 	apply_settings()
 
 
@@ -554,6 +564,8 @@ func apply_settings() -> void:
 	if not cars.is_empty():
 		ccam = cars[0].get_node("CarCamera") as Camera3D
 	Settings.apply_quality(day_night.world_env, day_night.sun, pcam, ccam)
+	if v11:
+		v11.apply_quality() # v11: preset-scaled glow/clouds/birds
 	if hud:
 		hud.touch_controls.visible = Settings.should_show_touch()  # v7: central touch rule
 
@@ -592,7 +604,25 @@ func _spawn_cars() -> void:
 			bus_car.has_driver = true
 			bus_car.ai_speed = 7.0
 			bus_car.ai_waypoints = _road_points([Vector2(400, 200), Vector2(400, 620)])
-	# 4 more AI cars (v4: 10 AI cars total, on beach/mountain/highway).
+	# v11: two more real GLB cars (existing Poly Pizza models — no v11
+	# asset pack arrived, so nothing was downloaded). RaceCar is
+	# AI-driven on the highway so its spinning/steering GLB wheels are
+	# actually exercised in play. AirportTaxi is kind "car", not
+	# "taxi": the taxi system is bound to the v6 Taxi, and a second
+	# "taxi" kind would start rides from the wrong car.
+	var race := Car.new()
+	race.build(Color(0.9, 0.1, 0.3), "RaceCar", "res://assets/poly_pizza_v7/car/sports_car.glb", 4.4, "car")
+	_place_car(race, Vector3(3.0, 0, -600.0), 180.0)
+	race.ai_mode = true
+	race.has_driver = true
+	race.ai_speed = 12.0
+	race.ai_waypoints = _road_points([Vector2(0, -1500), Vector2(0, 1500)])
+	ai_cars.append(race)
+	var airport_taxi := Car.new()
+	airport_taxi.build(Color(0.95, 0.8, 0.1), "AirportTaxi", "res://assets/poly_pizza_v7/car/taxi.glb", 4.4, "car")
+	_place_car(airport_taxi, Vector3(880.0, 0, 1380.0), 90.0)
+	# 4 more AI cars (v4: 10 AI cars total, on beach/mountain/highway;
+	# v11 RaceCar above makes 11).
 	var extra_ai: Array = [
 		[Color(0.9, 0.2, 0.4), "AICar7", Vector2(1650, 200), 0, "beach"],
 		[Color(0.2, 0.4, 0.9), "AICar8", Vector2(1650, -300), 1, "beach"],
@@ -812,6 +842,12 @@ func _process(delta: float) -> void:
 				_capture_viewport(tour_capture_name)
 	if tour9_mode:
 		_run_tour9(delta)
+		if tour_capture_timer > 0.0:
+			tour_capture_timer -= delta
+			if tour_capture_timer <= 0.0:
+				_capture_viewport(tour_capture_name)
+	if tour10_mode:
+		_run_tour10(delta)
 		if tour_capture_timer > 0.0:
 			tour_capture_timer -= delta
 			if tour_capture_timer <= 0.0:
@@ -1631,10 +1667,10 @@ func _run_selftest(delta: float) -> void:
 			_check("full map exists", hud.full_map != null)
 			_check("player active", player.active)
 			_check("27 npcs (v6: +construction worker/gas attendant)", npcs.size() == 27)
-			_check("24 cars (v6: +motorcycle/bicycle/ambulance/fire truck/van/taxi)", cars.size() == 24)
+			_check("26 cars (v11: +RaceCar/AirportTaxi GLB)", cars.size() == 26)
 			_check("6 missions", missions.missions.size() == 6)
 			_check("4 traffic lights", traffic.lights.size() == 4)
-			_check("10 ai cars", ai_cars.size() == 10)
+			_check("11 ai cars", ai_cars.size() == 11)
 			_check("bus exists", bus_car != null)
 			_check("orchard 6 apple trees", orchard.trees.size() == 6)
 			_check("weather sunny at start", Game.weather_name == "Sunny")
@@ -1739,7 +1775,7 @@ func _run_selftest(delta: float) -> void:
 			_check("v6 fire truck exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "firetruck"))
 			_check("v6 delivery van exists", cars.any(func(c: Car) -> bool: return c.vehicle_kind == "van"))
 			_check("v6 v6hud exists", v6_hud != null)
-			_check("v6 hud weather text", v6_hud.status_text().contains("Sunny"))
+			_check("v6 hud no duplicate weather text", not v6_hud.status_text().contains("Sunny"))
 			_check("v6 sound surface footsteps", _sound.has_method("play_footstep_surface"))
 			_check("v6 sound spatial", _sound.has_method("play_spatial"))
 			_check("v6 object pool exists", pool != null)
@@ -1765,6 +1801,40 @@ func _run_selftest(delta: float) -> void:
 			_check("v7 steering wheels are the front ones", code_car != null and code_car.front_wheels.all(func(w: MeshInstance3D) -> bool: return w.get_parent().position.z < 0.0))
 			_check("v7 npcs upright at start", npcs.all(func(n: NPC) -> bool: return n.model_root == null or is_equal_approx(n.model_root.rotation.x, 0.0)))
 			_check("v7 poly pizza models placed >= 60", world.v7_models_placed >= 60)
+			# v11 checks (cars / roads / grass / jungle / HUD).
+			for pair in Car.selftest_checks(cars):
+				_check(String(pair[0]), bool(pair[1]))
+			_check("v11 race car is ai highway car", cars.any(func(c: Car) -> bool: return c.color_name == "RaceCar" and c.ai_mode))
+			_check("v11 airport taxi exists", cars.any(func(c: Car) -> bool: return c.color_name == "AirportTaxi" and c.glb_model != null))
+			_check("v11 streetlights >= 20", road_system.streetlight_count >= 20)
+			_check("v11 wear patches 6", road_system.wear_patch_count == 6)
+			_check("v11 cracks 8", road_system.crack_count == 8)
+			_check("v11 sidewalks 4", road_system.sidewalk_count == 4)
+			_check("v11 curbs 4", road_system.curb_count == 4)
+			_check("v11 highway edge lines 56", road_system.edge_line_count == 56)
+			_check("v11 jungle trees >= 500", world.v11_jungle_trees >= 500)
+			_check("v11 grass player bend ready", world.grass_system.player_bend_ready())
+			_check("v11 grass bend radius 3m", is_equal_approx(world.grass_system.player_bend_radius(), 3.0))
+			world.grass_system.update_player_position(Vector3(100.0, 0.0, 100.0))
+			_check("v11 grass player pos updates", world.grass_system.last_player_pos == Vector3(100.0, 0.0, 100.0))
+			_check("v11 weather shown once on HUD", hud.weather_label != null and (hud.weather_label.text as String).begins_with("Weather: "))
+			# v11 atmosphere checks (lighting/sky/rainbow/water/wet-road/life/fog).
+			_check("v11 atmosphere built", v11 != null)
+			if v11 != null:
+				var _v11c: Dictionary = v11.self_check()
+				_check("v11 atmosphere self-check ok", bool(_v11c.get("ok", false)))
+				for f in _v11c.get("failures", []):
+					_check("v11 atmosphere failure: %s" % String(f), false)
+				if v11.rainbow != null:
+					v11.rainbow.force_show()
+					_check("v11 rainbow force-show works", v11.rainbow.rainbow_visible())
+			_check("v11 static checks ok", V11Atmosphere.v11_selftest_check())
+			# v11 Kenney models (ASSETS-V11.md): distinct files placed, and
+			# the shared palette textures the GLBs reference actually exist.
+			_check("v11 kenney models placed >= 40", world.v11_models_placed >= 40)
+			_check("v11 car colormap exists", ResourceLoader.exists("res://assets/v11/cars/Textures/colormap.png"))
+			_check("v11 suburban colormap exists", ResourceLoader.exists("res://assets/v11/buildings/suburban/Textures/colormap.png"))
+			_check("v11 commercial colormap exists", ResourceLoader.exists("res://assets/v11/buildings/commercial/Textures/colormap.png"))
 			# v8 checks (Stream B).
 			_check("v8 models placed >= 40", world.v8_models_placed >= 40)
 			_check("v8 road violations 0", world.v8_road_violations() == 0)
@@ -2246,7 +2316,7 @@ func _run_selftest(delta: float) -> void:
 			_check("v6 market crowd event", world_events.current_event == "market_crowd")
 			_check("v6 event counted", world_events.event_count >= 1)
 			_check("v6 hud shows event", v6_hud.status_text().contains("market_crowd"))
-			_check("v6 hud weather still sunny", v6_hud.status_text().contains("Sunny"))
+			_check("v11 v6 strip still no weather text", not v6_hud.status_text().contains("Sunny"))
 			print("[SELFTEST] %s" % ("ALL PASS" if selftest_ok else "FAILURES PRESENT"))
 			get_tree().quit(0 if selftest_ok else 1)
 
@@ -2489,4 +2559,90 @@ func _run_tour9(delta: float) -> void:
 			print("[TOUR9] v10-11 village green")
 		_:
 			print("[TOUR9] done, quitting")
+			get_tree().quit()
+
+
+# ------------------------------------------------------------------ v11 tour
+# Captures screenshots/v11_*.png: dense jungle, snow peak, river,
+# rainbow (rain -> sun), city PBR road, beach, airport, island,
+# night sky, sunset farm, park grass, village.
+func _run_tour10(delta: float) -> void:
+	tour10_timer += delta
+	var step := int(tour10_timer / 3.0)
+	if step == tour10_step:
+		return
+	tour10_step = step
+	tour_capture_timer = 2.5 if step == 3 else 0.7
+	tour_capture_name = "v11_%d" % step
+	match step:
+		0:
+			menu.hide_all()
+			_on_play_requested(false)
+			hud.mission_banner.visible = false
+			if v6_hud:
+				v6_hud.visible = false
+			weather.set_weather("Sunny")
+			Game.camera_mode = 0
+			apply_camera_mode()
+			# Dense jungle (v11: +720 v11 trees + Kenney species).
+			_set_tour_view(Vector3(-550, 0, -450), 45.0, -4.0, 10.0)
+			print("[TOUR10] v11-0 dense jungle")
+		1:
+			# Snow peak: stand closer so the summit fills the frame
+			# (v11 tour 1st run: peak at 400 m read small and distant;
+			# camera now ~170 m south of the (650,-650) summit).
+			_set_tour_view(Vector3(650, 0, -480), 0.0, 18.0, 10.0)
+			print("[TOUR10] v11-1 snow peak")
+		2:
+			# River: saturated blue-green water + flow + foam. Steeper
+			# downward pitch so the water surface (not just its edge)
+			# is visible; golden hour so the sky fresnel washes less.
+			_set_tour_view(Vector3(300, 0, -730), 180.0, -12.0, 17.0)
+			print("[TOUR10] v11-2 river")
+		3:
+			# Rainbow: rain -> sun transition at low sun (17:00), look
+			# east (away from the setting sun) where the arc stands.
+			weather.set_weather("Rain")
+			weather.set_weather("Sunny")
+			if v11 and v11.rainbow:
+				v11.rainbow.force_show()
+			_set_tour_view(Vector3(400, 0, 320), -90.0, 15.0, 17.0)
+			print("[TOUR10] v11-3 rainbow")
+		4:
+			# City road: PBR asphalt, wear patches, cracks, curb,
+			# sidewalk, streetlights, Kenney buildings. Hide the
+			# rainbow here: its 30 s hold outlasts the tour's 3 s
+			# steps, so it leaked into later shots in the 1st run.
+			if v11 and v11.rainbow:
+				v11.rainbow.hide_now()
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -3.0, 12.0)
+			print("[TOUR10] v11-4 city road")
+		5:
+			_set_tour_view(Vector3(1770, 0, 300), -90.0, -4.0, 10.0)
+			print("[TOUR10] v11-5 beach")
+		6:
+			_set_tour_view(Vector3(700, 0, 1400), -90.0, -2.0, 10.0)
+			print("[TOUR10] v11-6 main airport")
+		7:
+			_set_tour_view(Vector3(2600, 0, -100), -90.0, -12.0, 10.0)
+			print("[TOUR10] v11-7 island airport")
+		8:
+			# Night: stars + Milky Way + cloud dome fading out.
+			# Pitch 15 (was 35): the 1st run aimed too high and the
+			# top half of the frame was empty black sky.
+			_set_tour_view(Vector3(400, 0, 320), 180.0, 15.0, 22.0)
+			print("[TOUR10] v11-8 night sky")
+		9:
+			# Sunset golden hour farm (18:00 orange light).
+			_set_tour_view(Vector3(-1235, 0, 210), -90.0, -5.0, 18.0)
+			print("[TOUR10] v11-9 sunset farm")
+		10:
+			# Park grass: dense blades near the player (bend uniform).
+			_set_tour_view(Vector3(655, 0, 700), -90.0, -4.0, 10.0)
+			print("[TOUR10] v11-10 park grass")
+		11:
+			_set_tour_view(Vector3(-550, 0, 390), 0.0, -4.0, 10.0)
+			print("[TOUR10] v11-11 village")
+		_:
+			print("[TOUR10] done, quitting")
 			get_tree().quit()

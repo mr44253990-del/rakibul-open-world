@@ -247,7 +247,8 @@ func _draw_pois() -> void:
 		if not Rect2(Vector2(-40, -40), size + Vector2(80, 80)).has_point(mp):
 			continue
 		pts.append({"pos": mp, "kind": String(p["kind"]),
-			"label": String(p.get("label", String(p["kind"]).capitalize()))})
+			"label": String(p.get("label", String(p["kind"]).capitalize())),
+			"height": int(p.get("height", 1))})
 	var f := ThemeDB.fallback_font
 	for c in cluster_points(pts, cluster_radius_px):
 		var cp: Vector2 = c["pos"]
@@ -269,6 +270,9 @@ func _draw_pois() -> void:
 		var letter: String = st["letter"]
 		draw_circle(cp, 8.0, col)
 		draw_arc(cp, 8.0, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
+		# v11: building-height hint (tier 1..3, see HUD._refresh_pois).
+		var hgt := int(m.get("height", 1))
+		draw_line(cp + Vector2(12, 5), cp + Vector2(12, 5 - 5 * hgt), Color(1, 1, 1, 0.85), 2.0)
 		if f:
 			draw_string(f, cp + Vector2(-4, 4.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 0, 0, 0.9))
 		if show_labels and f:

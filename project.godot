@@ -33,7 +33,12 @@ pointing/emulate_touch_from_mouse=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.35, 0.55, 0.8, 1)
+; v11: clear colour matches the noon horizon grade (LightingV11) so
+; any frame drawn before the sky compiles reads as pale sky, not
+; saturated blue. Renderer stays gl_compatibility (Android target):
+; SDFGI / VoxelGI / SSAO / SSR do not exist in this renderer, so v11
+; uses sky ambient + glow + fog instead (see scripts/lighting_v11.gd).
+environment/defaults/default_clear_color=Color(0.6, 0.8, 0.95, 1)
 textures/default_filters/use_nearest_mipmap_filter=true
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2

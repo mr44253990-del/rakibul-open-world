@@ -1,4 +1,4 @@
-# Rakibul Open World v10 — Godot 4 Game
+# Rakibul Open World v11 — Godot 4 Game
 
 **Engine:** Godot 4.3 stable (GL Compatibility renderer)
 **Type:** First-person open-world game — **4 km x 4 km map**, day/night,
@@ -6,10 +6,56 @@ weather (Sunny/Cloudy/Rain/Heavy Rain/Fog/Thunderstorm/Storm), desert +
 snow biomes, **beach + sea**, ferris wheel, swimming, AI traffic +
 signals, car stealing, **wanted stars + police chase + roadblocks**,
 bank/ATM, gun shop, enterable interiors, glass skyline, satellite-style
-minimap, **24 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
-6 missions, **taxi rides, dynamic world events**, **199 Poly Pizza 3D models**,
-**77,995 grass blade tufts + 4,000 flowers + 1,500 ground-cover patches**,
-**airport + palm island + flying planes + ferry**.
+minimap, **26 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
+6 missions, **taxi rides, dynamic world events**, **199 Poly Pizza 3D models
++ 65 Kenney CC0 models (v11)**, **77,995 grass blade tufts + 4,000 flowers
++ 1,500 ground-cover patches**, **airport + palm island + flying planes + ferry**.
+
+## What's new in v11 (2026-11-28, video reference + GTA 6-standard report)
+
+Assets manifest: `ASSETS-V11.md`. Plan: `PLAN-V11.md`. Remaining: `REMAINING-V11.md`.
+
+- **Video analysis:** two reference videos analysed frame-by-frame — video 1
+  is the game's own driving footage (highway supercar, snow mountains,
+  airport plane); video 2 is the cinematic target (dense jungle, snow
+  peaks, rainbow, river, valley fog, golden sun). `PLAN-V11.md` maps every
+  video element against the current game.
+- **Sketchfab (no plugin):** public search API works (HTTP 200, 240 results,
+  108 downloadable) but download is **HTTP 401 without an OAuth token** — 0
+  models from Sketchfab. Poly Pizza also 401 (key not stored). Fallback:
+  **65 Kenney CC0 models** (16 trees, 15 cars, 8 buildings, 26 props),
+  all glTF 2.0 verified, placed in the world (`_build_v11_assets()`).
+  The kits' shared `Textures/colormap.png` had to be restored per kit
+  (buildings split into `suburban/` + `commercial/` so each palette stays
+  correct) — without it the import errored.
+- **Lighting (critical):** time-of-day grades — 06:00 golden hour, 12:00
+  harsh white, 18:00 orange sunset (sun colour/angle, sky gradient, fog).
+  **Honest limit: SDFGI/VoxelGI/SSAO/SSR do not exist in Godot 4.3's GL
+  Compatibility renderer** — fake GI (sky ambient + glow + fog) + soft
+  shadows are used instead; real GI needs the Forward+ renderer.
+- **Sky/weather:** 2-layer procedural cloud dome (not billboards), rainbow
+  after rain (rain→sun, low sun only), valley fog at dawn, birds in
+  V-formation + butterflies (LOD-gated), wet roads after rain (roughness
+  1.0→0.18, 24 puddle decals, dries in 180 s).
+- **Snow/water:** terrain shader snow by height + slope (peaks white, steep
+  slopes rock); river deepened (saturated blue-green, flow + bank foam),
+  sun glint + rain ripples on all water.
+- **Cars/roads:** Police_Car sideways bug fixed (AABB-measured ±90° yaw);
+  GLB wheels now actually spin + steer (pivot at axle centre); code wheels
+  spun backwards — fixed; 2 new GLB cars (RaceCar AI highway, AirportTaxi);
+  PBR asphalt resurface patches, cracks, curb fixed to the asphalt edge,
+  new sidewalk, 56 highway edge lines, 24 streetlights.
+- **Grass interaction:** walking through grass bends it away from the
+  player (shader `player_pos` uniform, 3 m radius, root fixed).
+- **Jungle:** +720 trees (v11 dense jungle) + 64 Kenney tree spots.
+- **HUD:** health-bar gradient hue (green→amber→red) + glow, minimap
+  moving-AI amber dots + building-height tiers, press feedback on all
+  buttons, weather shown once (v6 duplicate removed — this also fixed a
+  real bug: an invalid `StyleBoxTexture.shadow_color` assignment aborted
+  `_build_top_left`, so the weather label was never created and the marker
+  distance never updated).
+- **Tests:** import 0 errors, self-test **369 PASS, 0 FAIL** (v10: 344).
+  12 screenshots `screenshots/v11_*.png` (tour10).
 
 ## What's new in v10 (2026-11-28, airport + island + plane + skybox + smart map)
 
