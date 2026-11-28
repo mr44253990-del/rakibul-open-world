@@ -30,6 +30,8 @@ var touch_zones: TouchZones
 var joystick: FloatingJoystick
 var status_panel: PanelContainer
 var minimap: CircularMinimap
+var minimap_zoom_out: Button
+var minimap_zoom_in: Button
 var full_map: FullMap
 var death_panel: PanelContainer
 var bengali_font: Font = null
@@ -155,20 +157,27 @@ class FullMap:
 	var mission_card_title: Label
 	var mission_card_dist: Label
 	var on_menu_pressed: Callable = Callable() # v10: set by HUD (open Quick Menu)
+	var on_visibility_changed: Callable = Callable() # v10: set by HUD (hide minimap etc. while open)
 	var _dragging: bool = false
 	var _drag_start: Vector2 = Vector2.ZERO
 	var _drag_moved: float = 0.0
 	var _pan_start: Vector2 = Vector2.ZERO
+	var _dim: ColorRect = null
 
 	func _ready() -> void:
-		set_anchors_preset(Control.PRESET_FULL_RECT)
+		# v10 fix: keep_offsets=false — the default (true) froze the
+		# rect at the 0x0 size the Control has when it is created, so
+		# the full-screen map stayed (0, 0) forever (seen in tour
+		# v10_4: only the title/mission-card fragments showed).
+		set_anchors_preset(Control.PRESET_FULL_RECT, false)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		visible = false
 		var dim := ColorRect.new()
 		dim.color = Color(0, 0, 0, 0.75)
 		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dim.set_anchors_preset(Control.PRESET_FULL_RECT, false)
 		add_child(dim)
+		_dim = dim
 		map_view = MapView.new()
 		map_view.show_labels = true
 		add_child(map_view)
@@ -308,15 +317,29 @@ class FullMap:
 		zoom = 1.0
 		map_view.reset_pan()
 		_layout()
+		print("[MAPDBG] show_map size=%s vp=%s map_view pos=%s size=%s" % [size, get_viewport_rect().size, map_view.position, map_view.size])
+		if on_visibility_changed.is_valid():
+			on_visibility_changed.call(true)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	func hide_map() -> void:
 		visible = false
 		_dragging = false
+		if on_visibility_changed.is_valid():
+			on_visibility_changed.call(false)
 		if not Game.in_menu and not Game.paused and not DisplayServer.is_touchscreen_available():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	func _layout() -> void:
+		# v10 fix: never trust the inherited size — force the real
+		# viewport size every layout pass (the (0, 0) anchor bug).
+		var vp := get_viewport_rect().size
+		if size != vp:
+			size = vp
+		if _dim != null:
+			_dim.set_anchors_preset(Control.PRESET_FULL_RECT, false)
+		if map_view == null:
+			return
 		var s := minf(size.x, size.y) - 120.0
 		map_view.position = Vector2((size.x - s) * 0.5, 90.0)
 		map_view.size = Vector2(s, s)
@@ -421,6 +444,18 @@ func _ready() -> void:
 	_build_quick_menu()
 	full_map = FullMap.new()
 	full_map.on_menu_pressed = func(): toggle_quick_menu()
+	# v10 fix: the circular minimap + its zoom buttons + the Menu button
+	# are added to ui_root AFTER full_map, so they rendered ON TOP of
+	# the expanded map (tour v10_4). Hide them while the map is open.
+	full_map.on_visibility_changed = func(open: bool) -> void:
+		if minimap != null:
+			minimap.visible = not open
+		if minimap_zoom_out != null:
+			minimap_zoom_out.visible = not open
+		if minimap_zoom_in != null:
+			minimap_zoom_in.visible = not open
+		if quick_menu_button != null:
+			quick_menu_button.visible = not open
 	ui_root.add_child(full_map)
 	Game.toast_changed.connect(_on_toast)
 	Game.mission_changed.connect(_on_mission)
@@ -667,6 +702,8 @@ func _build_minimap() -> void:
 	zoom_in.anchor_right = 1.0
 	zoom_out.name = "MinimapZoomOut"
 	zoom_in.name = "MinimapZoomIn"
+	minimap_zoom_out = zoom_out
+	minimap_zoom_in = zoom_in
 	_layout_minimap_buttons(zoom_out, zoom_in)
 	# Tap the minimap to open the full map (mouse + touch).
 	minimap.gui_input.connect(func(event):

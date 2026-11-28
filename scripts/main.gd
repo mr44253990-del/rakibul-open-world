@@ -2418,7 +2418,10 @@ func _run_tour9(delta: float) -> void:
 	if step == tour9_step:
 		return
 	tour9_step = step
-	tour_capture_timer = 0.7
+	# v10: the map step needs extra frames before the capture — at the
+	# VM's ~1 FPS the 0.7 s timer can expire in the same frame as the
+	# step change, capturing the previous frame (map not yet drawn).
+	tour_capture_timer = 2.5 if step == 4 else 0.7
 	tour_capture_name = "v10_%d" % step
 	match step:
 		0:
@@ -2435,22 +2438,22 @@ func _run_tour9(delta: float) -> void:
 			_set_tour_view(Vector3(700, 0, 1400), -90.0, -2.0, 10.0)
 			print("[TOUR9] v10-0 main airport runway + terminal")
 		1:
-			# Island: first-person from the island centre, looking down
+			# Island: first-person from the island centre, looking DOWN
 			# across the runway toward the palms + turquoise sea.
-			# (High-angle third-person camera lerps too slowly at the
-			# VM's ~1 FPS to converge before the capture.)
-			_set_tour_view(Vector3(2600, 0, -100), -90.0, 18.0, 10.0)
+			# (Pitch sign: positive = look UP, negative = look DOWN —
+			# verified from the first tour's screenshots.)
+			_set_tour_view(Vector3(2600, 0, -100), -90.0, -12.0, 10.0)
 			print("[TOUR9] v10-1 island airport")
 		2:
-			# Plane flyover: back to first-person, look up at the sky
+			# Plane flyover: back to first-person, look UP at the sky
 			# over the main airport and wait for the airliner to pass.
 			Game.camera_mode = 0
 			apply_camera_mode()
-			_set_tour_view(Vector3(900, 0, 1250), 0.0, -35.0, 10.0)
+			_set_tour_view(Vector3(900, 0, 1250), 0.0, 35.0, 10.0)
 			print("[TOUR9] v10-2 plane in the sky")
 		3:
-			# Night sky: look up — stars + Milky Way + moon.
-			_set_tour_view(Vector3(400, 0, 320), 180.0, -35.0, 0.0)
+			# Night sky: look UP — stars + Milky Way + moon.
+			_set_tour_view(Vector3(400, 0, 320), 180.0, 35.0, 0.0)
 			print("[TOUR9] v10-3 night sky stars + Milky Way")
 		4:
 			# Satellite map expanded (labels + icons + scale bar).
@@ -2465,7 +2468,10 @@ func _run_tour9(delta: float) -> void:
 			_set_tour_view(Vector3(-550, 0, -450), 45.0, -4.0, 10.0)
 			print("[TOUR9] v10-6 jungle undergrowth")
 		7:
-			_set_tour_view(Vector3(1850, 0, 300), -90.0, -4.0, 10.0)
+			# Beach + ferry dock: stand ON dry sand west of the shoreline
+			# (sea starts x=1780; (1795,300) was still in the shallows,
+			# so the player kept "swimming" in the tour shot).
+			_set_tour_view(Vector3(1770, 0, 300), -90.0, -4.0, 10.0)
 			print("[TOUR9] v10-7 beach + ferry dock")
 		8:
 			_set_tour_view(Vector3(-1235, 0, 210), -90.0, -5.0, 17.0)
@@ -2474,7 +2480,9 @@ func _run_tour9(delta: float) -> void:
 			_set_tour_view(Vector3(655, 0, 700), -90.0, -4.0, 10.0)
 			print("[TOUR9] v10-9 park lawn")
 		10:
-			_set_tour_view(Vector3(300, 0, -740), 0.0, -4.0, 10.0)
+			# River bank: the river runs (650,-650)->(300,-680)->(-150,-700);
+			# stand just south of it and face it (yaw 180), not away.
+			_set_tour_view(Vector3(300, 0, -730), 180.0, -4.0, 10.0)
 			print("[TOUR9] v10-10 river bank")
 		11:
 			_set_tour_view(Vector3(-550, 0, 390), 0.0, -4.0, 10.0)

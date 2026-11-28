@@ -3,6 +3,74 @@
 Honest list of what is NOT done / known limits after the v10 update
 (airport + island + plane, skybox, smart satellite map, button audit).
 
+## Tour-9 screenshot findings (fixed in code, re-tour running)
+- **Tour pitch sign was inverted** — first tour run: step 1 (island, pitch
+  +18) looked UP at the sky, steps 2–3 (plane/night, pitch −35) looked
+  DOWN at the ground. Positive pitch = look UP in this game. Fixed in
+  `main.gd`: island −12, plane +35, night sky +35. Second tour verified:
+  night sky (v10_3) now shows thousands of stars + Milky Way band;
+  island runway (v10_1) shows palms + lighthouse + "Island Airport (E)".
+- **Expanded-map bug — ROOT CAUSE FOUND (fixed, verified by tour):**
+  `FullMap` stayed at size (0, 0) forever. `[MAPDBG] show_map size=(0, 0)
+  vp=(1280, 720) map_view pos=(60, 90) size=(0, 0)` proved it. Cause:
+  `set_anchors_preset(PRESET_FULL_RECT)` with the default
+  `keep_offsets=true` froze the rect at the 0x0 size the Control has when
+  it is created under the CanvasLayer `ui_root`. Fix in `hud.gd`:
+  `set_anchors_preset(PRESET_FULL_RECT, false)` in `_ready` (and for the
+  dim rect), plus `_layout()` now forces `size = get_viewport_rect().size`
+  every pass. Re-tour confirmed: `size=(1280, 720)`, map_view 600×600,
+  and v10_4 shows the full map with title, mission card, POI labels,
+  compass, scale bar and side buttons. This was a real gameplay bug
+  (tap the Map button → the expanded map never rendered), not a tour
+  artifact. The 2.5 s capture delay for the map step (tour timing at
+  ~1 FPS) stays as well.
+- **Minimap floated on top of the expanded map** — the circular minimap,
+  its zoom buttons and the Menu button are added to `ui_root` after
+  `full_map`, so they rendered bright over the dimmed map (tour v10_4:
+  the minimap covered the "N ↑" compass and the Layers button). Fix:
+  `FullMap.on_visibility_changed` callback hides the minimap cluster
+  while the map is open and restores it on close (all show/hide paths
+  go through `show_map()`/`hide_map()`). Final tour verifies.
+- **Expanded map is schematic, not a live satellite render** — the
+  circular minimap renders the real 3D world (SubViewport top-down
+  camera), but the expanded `MapView` draws a stylised zone diagram
+  (coloured zone circles + straight road lines + POI labels). It looks
+  clean and is fully labelled, but it is not a satellite photo of the
+  3D world. Making the expanded map use the minimap's SubViewport
+  texture is a future change.
+- **Beach tour stop put the player in the water** — (1850,300) is past
+  the shoreline (sea starts x=1780); v10_7 showed the player swimming
+  with no dock in frame. Moved to (1795,300) — still in the shallows
+  (the swimming flag is computed every frame from terrain height vs
+  water level, so the "You are swimming!" toast proved the feet were
+  wet). Moved again to (1770,300) on dry sand; final tour verifies.
+  The swimming system itself worked (toast + Swim button appeared).
+- **River tour stop faced away from the river** — (300,-740) yaw 0 looked
+  north; the river runs (650,-650)→(300,-680)→(-150,-700), i.e. behind
+  the camera. Fixed: (300,-730) yaw 180.
+- **Plane not clearly visible in the tour shot** — v10_2 (sky, pitch +35)
+  shows blue sky + clouds but no airliner; there is an unexplained dark
+  blurred blob in the upper sky. The flight system itself passes its
+  self-test (plane flies the island↔main loop at 200 m, engine sound
+  distance-attenuated), so this is likely a framing/timing miss (the
+  plane was elsewhere in its loop when the shot was taken), but the blob
+  needs a closer look before claiming the flyover is verified. In the
+  final tour the same shot again showed sky + clouds with no plane in
+  frame (the blob was not in this run's shot).
+- **Expanded-map label overlaps** — in the final v10_4, several labels
+  still collide near the dense city centre ("2 places" / "×2" / "×3"
+  cluster badges, "Farmland" over "FARM", "RAKIBUL INTERNATIONAL
+  AIRPORT" over the "South Town" circle). Cosmetic; clustering is
+  distance-based only.
+- **Expanded-map label overlaps** — in the final v10_4, several labels
+  still collide near the dense city centre ("2 places" / "×2" / "×3"
+  cluster badges, "Farmland" over "FARM", "RAKIBUL INTERNATIONAL
+  AIRPORT" over the "South Town" circle). Cosmetic; clustering is
+  distance-based only.
+- **Xvfb died in a runtime restart** (2026-11-28 ~03:10) — the second tour
+  run was killed with it and a re-run segfaulted with "X11 Display is not
+  available". Xvfb :99 was restarted manually before the current re-tour.
+
 ## Not done
 - **No real Poly Pizza plane GLB** — the Poly Pizza API key is not stored
   anywhere (API returns 401 without it), so both planes are procedural

@@ -45,6 +45,11 @@ Button audit: `BUTTON-AUDIT-V10.md`. Image analysis: `IMAGE-ANALYSIS-V10.md`.
   controls below 44 px, Ferris Wheel now a real ride, Swim button now
   answers, Bank withdraw no longer pops the ATM panel over it, Resume
   no longer pauses a running game, v6 strip "Weather:" prefix removed.
+  **Plus a 9th fix found by the tour:** the expanded full-screen map
+  never rendered — `FullMap` was stuck at size (0, 0) because
+  `set_anchors_preset(PRESET_FULL_RECT)` with default `keep_offsets=true`
+  froze its 0-size creation rect; fixed with `keep_offsets=false` and a
+  forced viewport size in `_layout()` (see `REMAINING-V10.md`).
 - **Skill used:** `godot-genre-open-world` — MultiMesh foliage, HLOD
   visibility ranges, far-logic gate for plane sound/anim, POI density,
   `_physics_process()` flight movement.

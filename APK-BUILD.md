@@ -1,7 +1,40 @@
 # APK Build — Rakibul Open World (Godot 4.3, Android)
 
 Date: 2026-11-28
-Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v9) and downloaded locally.
+Status: **SUCCESS ✅** — debug + release APKs built by GitHub Actions (v10) and downloaded locally.
+
+## v10 — debug + release APKs (2026-11-28, airport + island + plane + skybox + smart map)
+
+- **GitHub Actions run:** https://github.com/mr44253990-del/rakibul-open-world/actions/runs/46101011204
+  (commit `237ef89`, branch `main`; push-triggered; success in 3m8s, first try — no retries needed)
+- **Artifacts (needs GitHub login to download, on the run page → Artifacts):**
+  - `rakibul-open-world-android-debug` — `rakibul-open-world-debug.apk`, **297 MB** (296,972,491 bytes, 283.2 MiB)
+  - `rakibul-open-world-android-release` — `rakibul-open-world-release.apk`, **296 MB** (295,608,568 bytes, 281.9 MiB)
+  - `rakibul-open-world-release-keystore` — `release.keystore` + `release-keystore-info.txt`
+- **Local copies:** `~/workspace/exports/apk-build/rakibul-open-world-v10/`
+  (not committed to git — `exports/` is gitignored)
+- **Verified locally:** both files are valid Android packages
+  (`AndroidManifest.xml` present, 1789 entries each, arm64-v8a only,
+  `lib/arm64-v8a/libgodot_android.so` present, `classes.dex` present);
+  debug detected as "Android package (APK)" by `file`, release as a zip
+  archive (normal for a signed APK). Debug signed `META-INF/ANDROIDD`,
+  release signed `META-INF/RAKIBUL`. Both signed.
+- **Download hiccup (fixed):** the first `gh run download` failed with
+  "no space left on device" — the VM's `/tmp` is a 512 MB tmpfs and the
+  artifact zips are ~290 MB. Re-ran with `TMPDIR` pointed at the
+  workspace (`~/workspace/exports/apk-build/.tmp`) and it worked.
+- **Size — honest note:** v10 grew again (v9: 290/289 MB → v10:
+  297/296 MB). The new island/airport/plane content is mostly procedural
+  code (tiny), but the export also packs the committed `reference-images/`
+  (now ~7 MB with the 3 new v10 references). The release APK is still
+  barely smaller than debug: assets dominate, not build type.
+- **Keystore warning (unchanged):** the release keystore is generated
+  fresh each CI run and uploaded as an artifact; it is NOT a repo secret,
+  so a future build with a different keystore will NOT install over this
+  one as an update. To fix: put this run's keystore into repo secrets
+  (see the workflow header comment).
+- **Landscape:** the v10 APK is built from the project with
+  `window/handheld/orientation=0` (Landscape).
 
 ## v9 — debug + release APKs (2026-11-28, visual / grass update)
 
