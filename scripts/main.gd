@@ -69,6 +69,9 @@ var tour6_step: int = -1
 var tour7_mode: bool = false
 var tour7_timer: float = 0.0
 var tour7_step: int = -1
+var tour8_mode: bool = false
+var tour8_timer: float = 0.0
+var tour8_step: int = -1
 var _rain_on: bool = false
 
 
@@ -78,6 +81,7 @@ func _ready() -> void:
 	uitour_mode = "--uitour" in OS.get_cmdline_user_args()
 	tour6_mode = "--tour6" in OS.get_cmdline_user_args()
 	tour7_mode = "--tour7" in OS.get_cmdline_user_args()
+	tour8_mode = "--tour8" in OS.get_cmdline_user_args()
 	Settings.load_settings()
 	_setup_input_map()
 	var sound := SoundManager.new()
@@ -345,7 +349,7 @@ func _on_play_requested(continue_game: bool) -> void:
 		hud.bind(player, cars, npcs, missions)
 		Game.show_toast("Save loaded — welcome back!")
 	else:
-		Game.show_toast("Welcome to Rakibul Open World v7! Start your mission.")
+		Game.show_toast("Welcome to Rakibul Open World v9! Start your mission.")
 	apply_settings()
 
 
@@ -743,6 +747,12 @@ func _process(delta: float) -> void:
 		_run_tour6(delta)
 	if tour7_mode:
 		_run_tour7(delta)
+		if tour_capture_timer > 0.0:
+			tour_capture_timer -= delta
+			if tour_capture_timer <= 0.0:
+				_capture_viewport(tour_capture_name)
+	if tour8_mode:
+		_run_tour8(delta)
 		if tour_capture_timer > 0.0:
 			tour_capture_timer -= delta
 			if tour_capture_timer <= 0.0:
@@ -1563,7 +1573,7 @@ func _run_selftest(delta: float) -> void:
 			_check("v6 road props clear of driving lane", road_system.placement_violations() == 0)
 			_check("v6 road type city avenue", road_system.road_type_at(400, 400) == "city avenue")
 			_check("v6 road type highway", road_system.road_type_at(0, -1000) == "highway")
-			_check("v6 road type desert", road_system.road_type_at(820, 820) == "desert")
+			_check("v6 road type desert", road_system.road_type_at(1350, 650) == "desert")
 			_check("v6 sets 10", v6_sets.set_count == 10)
 			_check("v6 props >= 30", v6_sets.prop_count >= 30)
 			_check("v6 sets clear of roads", v6_sets.placement_violations() == 0)
@@ -1660,6 +1670,38 @@ func _run_selftest(delta: float) -> void:
 			_check("v8 weather self-check", bool(weather.self_check()["ok"]))
 			_check("v8 daynight self-check", bool(day_night.self_check()["ok"]))
 			_check("v8 golden hour at sunset", DayNight.golden_hour_factor(18.0) > 0.0)
+			# v9 checks: grass system (reference-look ground cover).
+			_check("v9 grass system exists", world.grass_system != null)
+			_check("v9 grass shader exists", world.grass_system.shader_exists())
+			var _v9_terrain := world.get_node_or_null("Terrain") as MeshInstance3D
+			_check("v9 terrain shader", _v9_terrain != null and _v9_terrain.material_override is ShaderMaterial)
+			_check("v9 grass tufts >= 40000", world.grass_system.total_tufts >= 40000)
+			_check("v9 hero lawns >= 20000", world.grass_system.hero_lawn_tufts >= 20000)
+			_check("v9 hero lawn nodes == 10", world.grass_system.hero_lawn_nodes == 10)
+			_check("v9 grass chunks >= 40", world.grass_system.chunk_count >= 40)
+			_check("v9 grass road violations 0", world.grass_system.road_violations() == 0)
+			_check("v9 flowers >= 2000", world.grass_system.total_flowers >= 2000)
+			_check("v9 ground cover >= 800", world.grass_system.total_cover >= 800)
+			_check("v9 undergrowth >= 1000", world.grass_system.undergrowth_count >= 1000)
+			_check("v9 grass instances > v4 tufts", world.grass_system.total_instances() > 2500)
+			# v9: preset density really scales a grass chunk (not just a
+			# label): Low must cut it to ~25% visible instances, and
+			# restoring the preset must bring it back.
+			var _v9_preset_before := Settings.quality
+			var _v9_chunk: MultiMeshInstance3D = null
+			for ch in world.get_children():
+				if ch is MultiMeshInstance3D and String(ch.name).begins_with("V9GrassChunk"):
+					_v9_chunk = ch as MultiMeshInstance3D
+					break
+			_check("v9 grass chunk node exists", _v9_chunk != null)
+			if _v9_chunk != null and _v9_chunk.multimesh != null:
+				var _v9_total := _v9_chunk.multimesh.instance_count
+				Settings.apply_preset(0)
+				Settings._apply_vegetation(get_tree().current_scene)
+				var _v9_low := _v9_chunk.multimesh.visible_instance_count
+				_check("v9 low preset cuts grass to ~25%", _v9_low >= maxi(1, int(float(_v9_total) * 0.20)) and _v9_low <= maxi(1, int(float(_v9_total) * 0.30)))
+				Settings.apply_preset(_v9_preset_before)
+				Settings._apply_vegetation(get_tree().current_scene)
 			selftest_stage = 1
 			selftest_timer = 0.0
 		1:
@@ -2121,4 +2163,87 @@ func _run_tour7(delta: float) -> void:
 			print("[TOUR7] v7-11 night city")
 		_:
 			print("[TOUR7] done, quitting")
+			get_tree().quit()
+
+
+# ------------------------------------------------------------------ v9 tour
+# Captures screenshots/v9_*.png: the grass system. Every stop is a
+# ground-cover vista — low camera, looking across the field so the
+# blades, flowers and clover patches fill the frame. Stops stand in the
+# middle of the grass (never on a road). Farm + mountain stops run at
+# 17.0h (warm golden light); the rest at 10.0h morning light.
+func _run_tour8(delta: float) -> void:
+	tour8_timer += delta
+	var step := int(tour8_timer / 3.0)
+	if step == tour8_step:
+		return
+	tour8_step = step
+	tour_capture_timer = 0.7
+	tour_capture_name = "v9_%d" % step
+	match step:
+		0:
+			menu.hide_all()
+			_on_play_requested(false)
+			hud.mission_banner.visible = false
+			if v6_hud:
+				v6_hud.visible = false
+			weather.set_weather("Sunny")
+			# v9 fix: the old stop (0,-1100) stood ON the north-south
+			# highway; stand 80 m west of it, inside the meadow disc,
+			# facing west across the field, morning light (bright like
+			# the reference grass field, not the dark 17.4h sunset).
+			_set_tour_view(Vector3(-80, 0, -1100), 90.0, -5.0, 10.0)
+			print("[TOUR8] v9-0 meadow field")
+		1:
+			# v9 fix: the old stop looked straight at a construction
+			# crane's portal legs north of the lawn; stand at the west
+			# edge and look east across the lawn instead.
+			_set_tour_view(Vector3(655, 0, 700), -90.0, -4.0, 10.0)
+			print("[TOUR8] v9-1 park lawn")
+		2:
+			_set_tour_view(Vector3(-550, 0, -450), 45.0, -4.0, 10.0)
+			print("[TOUR8] v9-2 jungle floor undergrowth")
+		3:
+			# v9 fix: old (-1150,150) stood on the farm crossroads and
+			# (-1210,210) faced west into flat crop plots; stand inside
+			# the farm hero lawn's west edge and look east across the
+			# lawn toward the plots and farmhouse.
+			_set_tour_view(Vector3(-1235, 0, 210), -90.0, -5.0, 17.0)
+			print("[TOUR8] v9-3 farm meadow, golden hour")
+		4:
+			_set_tour_view(Vector3(1600, 0, 300), -90.0, -4.0, 10.0)
+			print("[TOUR8] v9-4 beach dune grass")
+		5:
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -3.0, 10.0)
+			print("[TOUR8] v9-5 city street + grass verge")
+		6:
+			# v9 fix: old (-550,330) stood ON the village ring road;
+			# stand on the village green, facing north to the village.
+			_set_tour_view(Vector3(-550, 0, 390), 0.0, -4.0, 10.0)
+			print("[TOUR8] v9-6 village green")
+		7:
+			# v9 fix: old (-1600,-1600) stood on the valley access road;
+			# stand 70 m south-east of its end, facing south-west.
+			_set_tour_view(Vector3(-1550, 0, -1650), 45.0, -4.0, 10.0)
+			print("[TOUR8] v9-7 hidden valley")
+		8:
+			# v9 fix: old (-200,1100) stood at the suburb crossroads;
+			# stand 60 m west / 60 m north of them, facing west.
+			_set_tour_view(Vector3(-260, 0, 1160), 90.0, -4.0, 10.0)
+			print("[TOUR8] v9-8 suburb lawns")
+		9:
+			# v9 fix: old (300,-680) stood on the river bridge road;
+			# stand on the south bank, facing north across the river.
+			_set_tour_view(Vector3(300, 0, -740), 0.0, -4.0, 10.0)
+			print("[TOUR8] v9-9 river bank")
+		10:
+			# v9 fix: face north-east toward the mountain peak, warm 17.0h.
+			_set_tour_view(Vector3(200, 0, -1600), -45.0, -5.0, 17.0)
+			print("[TOUR8] v9-10 mountain meadow, golden hour")
+		11:
+			weather.set_weather("Sunny")
+			_set_tour_view(Vector3(400, 0, 320), 180.0, -2.0, 21.0)
+			print("[TOUR8] v9-11 night city")
+		_:
+			print("[TOUR8] done, quitting")
 			get_tree().quit()

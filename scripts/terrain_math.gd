@@ -29,7 +29,13 @@ const PEAK2 := Vector2(-1400.0, 1400.0)
 const PEAK2_HEIGHT := 30.0
 const PEAK2_SIGMA := 220.0
 # v3 biomes: desert (south-east corner) + snow (north-west corner).
-const DESERT_CENTER := Vector2(820.0, 820.0)
+# v9: desert centre moved (820,820) -> (1350,650). The old centre put
+# the desert disc over the city park (700,700): the old brown texture
+# x sand tint rendered dark green so nobody noticed, but the v9 terrain
+# shader correctly renders sand tints as sand — and the park turned
+# into a desert. The new centre clears the park (652 m), the city,
+# Town2 (515 m) and the beach, and sits in open south-east wilderness.
+const DESERT_CENTER := Vector2(1350.0, 650.0)
 const DESERT_RADIUS := 260.0
 const SNOW_CENTER := Vector2(-820.0, -820.0)
 const SNOW_RADIUS := 240.0

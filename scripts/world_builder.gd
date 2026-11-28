@@ -32,6 +32,8 @@ var v7_models_placed: int = 0
 var v8_models_placed: int = 0
 var _v8_placed_files: Dictionary = {}
 var v8_vegetation: V8Vegetation = null
+# v9: dense procedural grass blade system (see scripts/grass_system.gd).
+var grass_system: GrassSystem = null
 var v8_trees_placed: int = 0
 var v8_buildings_placed: int = 0
 # v8: label -> Vector3 screenshot targets (orchard/buildings/mountain/river/park).
@@ -100,6 +102,9 @@ func build() -> void:
 	v8_vegetation = V8Vegetation.new()
 	v8_vegetation.build(self)
 	_build_v8_assets()
+	# v9: dense grass blade system — the fix for the empty-field look.
+	grass_system = GrassSystem.new()
+	grass_system.build(self)
 
 
 # ---------------------------------------------------------------- textures
@@ -167,8 +172,18 @@ func _build_terrain() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = mesh
-	var mat := _pbr_material("polyhaven_leafy_grass", "leafy_grass")
-	mat.vertex_color_use_as_albedo = true
+	# v9: the old leafy_grass PBR texture is mostly BROWN dry leaves —
+	# that is why the whole map read as tan dirt even where the vertex
+	# tint was green. The terrain now uses a procedural vivid-green
+	# grass texture (blotches + blade streaks + tiny flower dots),
+	# generated once and cached — but a green texture multiplied by a
+	# sand/snow vertex tint still reads green. So the terrain uses the
+	# custom terrain.gdshader, which corrects the hue by the tint:
+	# warm tints (R>G) blend toward sand, near-white tints toward snow.
+	var terrain_shader := load("res://shaders/terrain.gdshader") as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = terrain_shader
+	mat.set_shader_parameter("albedo_tex", _grass_terrain_texture())
 	mi.material_override = mat
 	add_child(mi)
 	var body := StaticBody3D.new()
@@ -179,10 +194,62 @@ func _build_terrain() -> void:
 	add_child(body)
 
 
+# v9: procedural vivid-green grass texture for the terrain. The old
+# leafy_grass PBR texture is mostly brown dry leaves, which is why the
+# whole map read as tan dirt. Generated once (512x512) and cached:
+# green blotches + vertical blade streaks + a few tiny flower dots,
+# like the reference grass field. Tile seams stay low-contrast because
+# the value range is narrow.
+static var _grass_tex: Texture2D = null
+
+
+static func _grass_terrain_texture() -> Texture2D:
+	if _grass_tex != null:
+		return _grass_tex
+	var size := 512
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var blotch := FastNoiseLite.new()
+	blotch.seed = 777
+	blotch.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	blotch.frequency = 0.012
+	blotch.fractal_octaves = 3
+	var streak := FastNoiseLite.new()
+	streak.seed = 778
+	streak.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	streak.frequency = 0.05
+	streak.fractal_octaves = 2
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 779
+	for y in range(size):
+		for x in range(size):
+			var b := blotch.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+			# Fast in x, slow in y = thin vertical blade streaks.
+			var s := streak.get_noise_2d(float(x), float(y) * 0.25) * 0.5 + 0.5
+			var col := Color(0.16, 0.38, 0.10).lerp(Color(0.38, 0.62, 0.16), b)
+			col = col.lerp(Color(0.45, 0.70, 0.22), clampf(s - 0.6, 0.0, 0.4) * 1.5)
+			col = col.lerp(Color(0.10, 0.26, 0.07), clampf(0.35 - b, 0.0, 0.35))
+			var r := rng.randf()
+			if r < 0.012:
+				col = Color(0.95, 0.85, 0.25) # tiny yellow flower dot
+			elif r < 0.02:
+				col = Color(0.95, 0.95, 0.90) # tiny white flower dot
+			img.set_pixel(x, y, col)
+	_grass_tex = ImageTexture.create_from_image(img)
+	return _grass_tex
+
+
 func _ground_tint(x: float, z: float, y: float) -> Color:
 	var n := TerrainMath._get_noise()
 	var v := n.get_noise_2d(x * 0.15 + 9.0, z * 0.15 - 3.0) * 0.5 + 0.5
-	var grass := Color(0.62 + v * 0.1, 0.74 + v * 0.08, 0.5 + v * 0.08)
+	# v9: deeper, mottled grass green (the reference field is vivid green
+	# with dark/light blotches, not flat pale yellow-green). v2 is a
+	# fine patch noise: dark clover blotches where it is low, sunlit
+	# grass where it is high. Terrain vertices are 20 m apart, so this
+	# reads as large soft patches, not per-vertex noise.
+	var v2 := n.get_noise_2d(x * 0.6 + 31.0, z * 0.6 - 11.0) * 0.5 + 0.5
+	var grass := Color(0.48 + v * 0.10, 0.64 + v * 0.08, 0.34 + v * 0.08)
+	grass = grass.lerp(Color(0.34, 0.52, 0.24), clampf(0.55 - v2, 0.0, 0.45))
+	grass = grass.lerp(Color(0.62, 0.74, 0.42), clampf(v2 - 0.62, 0.0, 0.35))
 	# v3 biomes first (they override jungle/city tints at the edges).
 	if TerrainMath.is_in_sea(x, z):
 		return Color(0.55, 0.5, 0.35) # sea floor sand
@@ -197,9 +264,9 @@ func _ground_tint(x: float, z: float, y: float) -> Color:
 	if y > 15.0:
 		return Color(0.55, 0.53, 0.5) # bare rock on the peak
 	if TerrainMath.is_in_city(x, z):
-		return grass.lerp(Color(0.6, 0.58, 0.54), 0.55)
+		return grass.lerp(Color(0.6, 0.58, 0.54), 0.35) # v9: less grey, keep some lawn green
 	if TerrainMath.is_in_village(x, z):
-		return grass.lerp(Color(0.72, 0.6, 0.42), 0.6) # dry dirt
+		return grass.lerp(Color(0.72, 0.6, 0.42), 0.45) # dry dirt
 	if TerrainMath.is_in_jungle(x, z):
 		return grass.lerp(Color(0.55, 0.72, 0.5), 0.35) # darker jungle floor
 	if TerrainMath.is_on_road(x, z):
@@ -1262,14 +1329,11 @@ func _build_ferris_wheel() -> void:
 func _build_park() -> void:
 	var c := Vector2(700, 700)
 	var y := TerrainMath.height_at(c.x, c.y)
-	var grass_mat := _flat_material(Color(0.25, 0.55, 0.25), 0.95)
-	var lawn := MeshInstance3D.new()
-	var lbox := BoxMesh.new()
-	lbox.size = Vector3(90.0, 0.3, 70.0)
-	lawn.mesh = lbox
-	lawn.material_override = grass_mat
-	lawn.position = Vector3(c.x, y + 0.15, c.y)
-	add_child(lawn)
+	# v9: the old flat lawn slab (90x70 m, pale mint) is REMOVED — it sat
+	# 0.3 m above the terrain and buried every grass blade planted on
+	# the lawn, so the park read as one flat pale rectangle. The terrain
+	# underneath is now vivid green (procedural grass texture) with real
+	# grass tufts, benches and trees — a natural rolling lawn.
 	# Benches + lamps around the lawn.
 	for i in range(6):
 		var ang := TAU * float(i) / 6.0

@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "skills": {
+    "godot-genre-open-world": {
+      "source": "thedivergentai/Game-Dev-Agentic-Skills",
+      "commit": "db004d74c40686ca2f7a35fe067b119a9cda593e",
+      "sourceType": "github",
+      "skillPath": "skills/godot-genre-open-world/SKILL.md",
+      "computedHash": "fc246d2fc43cea5c758c3f4dfa2bf029188e325633c2b0432cd4608a486daa1a",
+      "installMode": "copy"
+    }
+  }
+}

@@ -389,6 +389,29 @@ static func _apply_vegetation(root: Node) -> void:
 		node.multimesh.visible_instance_count = maxi(1, int(float(total) * grass_density))
 		node.visibility_range_end = vegetation_distance
 		vegetation_nodes_applied += 1
+	# v9: grass system chunks / hero lawns / flowers / ground cover /
+	# undergrowth — same density scaling as the older vegetation.
+	# Distance cull ONLY on nodes with a small AABB (500 m chunks and
+	# 32 m hero lawns). V9Flowers / V9GroundCover / V9Undergrowth are
+	# map- or zone-spanning nodes: visibility_range_end is measured
+	# from the AABB centre, so a range cull would hide them whole
+	# whenever the player is far from the map centre — they get 0.0
+	# (no distance cull). (First call records the full instance count
+	# in node metadata so re-applying a preset never compounds the cut.)
+	for node in _find_multimeshes(root):
+		var nm := node.name
+		if nm.begins_with("V9"):
+			if node.multimesh == null:
+				continue
+			if not node.has_meta("v9_total_instances"):
+				node.set_meta("v9_total_instances", node.multimesh.instance_count)
+			var total9 := int(node.get_meta("v9_total_instances"))
+			node.multimesh.visible_instance_count = maxi(1, int(float(total9) * grass_density))
+			if nm.begins_with("V9GrassChunk") or nm.begins_with("V9HeroGrass"):
+				node.visibility_range_end = vegetation_distance
+			else:
+				node.visibility_range_end = 0.0
+			vegetation_nodes_applied += 1
 	# Trees: every MultiMeshInstance3D whose name mentions a tree gets
 	# the same distance cull (count unchanged — only draw distance).
 	for node in _find_multimeshes(root):

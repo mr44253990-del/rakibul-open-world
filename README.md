@@ -1,4 +1,4 @@
-# Rakibul Open World v8 — Godot 4 Game
+# Rakibul Open World v9 — Godot 4 Game
 
 **Engine:** Godot 4.3 stable (GL Compatibility renderer)
 **Type:** First-person open-world game — **4 km x 4 km map**, day/night,
@@ -7,7 +7,44 @@ snow biomes, **beach + sea**, ferris wheel, swimming, AI traffic +
 signals, car stealing, **wanted stars + police chase + roadblocks**,
 bank/ATM, gun shop, enterable interiors, glass skyline, satellite-style
 minimap, **24 vehicles**, **27 NPCs**, **62 wildlife animals (12 species)**,
-6 missions, **taxi rides, dynamic world events**, **199 Poly Pizza 3D models**.
+6 missions, **taxi rides, dynamic world events**, **199 Poly Pizza 3D models**,
+**77,995 grass blade tufts + 4,000 flowers + 1,500 ground-cover patches**.
+
+## What's new in v9 (2026-11-28, visual / grass update)
+
+Assets manifest: `ASSETS-V9.md`. Remaining: `REMAINING-V9.md`.
+
+- **Grass system (the fix for the empty-field look):** `scripts/grass_system.gd` +
+  `shaders/grass.gdshader` — **77,995 procedural tapered grass blades** (was 2,500
+  cone tufts in v4): 47,995 in 64 chunked MultiMeshes (500 m cells,
+  visibility-range culling) + 30,000 in 10 hero lawns (one MultiMesh per
+  lawn, 3,000 tufts each), zone-weighted density (meadow 0.55/m², jungle
+  0.45, farm 0.45, roadside verge band, roads/water/desert/snow 0),
+  per-instance zone tint, wind shader (ripple + travelling gust,
+  tip-weighted sway, base→tip gradient). Road violations 0. **Root cause
+  found: the old `leafy_grass` terrain texture is mostly brown dry
+  leaves** — the terrain now uses a procedural vivid-green grass texture
+  (`world_builder.gd` `_grass_terrain_texture()`), which also fixes the
+  orange minimap. The approach follows the `godot-genre-open-world`
+  skill's MultiMesh foliage pattern (chunked batches + visibility
+  ranges). **Two v9 bugs found by screenshot inspection and fixed:**
+  hero lawns were one map-spanning MultiMesh that got distance-culled
+  whole away from the map centre (now one node per lawn), and the
+  terrain shader (`shaders/terrain.gdshader`) corrects sand/snow hues
+  the green texture used to swallow — the beach is tan sand again, and
+  the desert was moved (820,820) → (1350,650) because it covered the
+  city park.
+- **Ground cover:** 1,500 clover/leaf discs, 4,000 procedural flowers
+  (white/yellow/purple/pink), 3,000 real Poly Pizza v8 bush/grass undergrowth
+  instances in jungle/valley/farm/park — the forest floor is no longer bare dirt.
+- **Terrain:** deeper, mottled grass green (dark/light blotches), less grey in the city.
+- **Presets really scale grass:** Low cuts a grass chunk to ~25% visible instances
+  (self-test verified), High/Ultra 100%.
+- **Self-test: 304 checks ALL PASS** (was 290 in v8) — including 14 new v9
+  checks. 12 v9 screenshots (`screenshots/v9_*.png`, `-- --tour8`).
+- **Honest note:** no new Poly Pizza models could be downloaded in v9 — the API
+  key is not stored anywhere (see `ASSETS-V9.md`). The city architecture from
+  the reference image (glass balconies, neon signs) is still not built.
 
 ## What's new in v8 (2026-11-27, overnight mission)
 
